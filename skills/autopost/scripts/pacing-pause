@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# pacing-pause: how long to wait before the next Publication of a Destination kind.
+#
+# Usage: pacing-pause <kind>
+#
+# Prints a random whole number of seconds within pacing.<kind>.pause_minutes
+# of the Workspace config.yaml (default [2, 5] when the kind has none).
+set -euo pipefail
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/workspace.sh"
+
+[ $# -eq 1 ] || { echo "usage: pacing-pause <kind>" >&2; exit 2; }
+range="$(ws_pacing "$1" pause_minutes)"
+lo="$(printf '%s' "$range" | sed -n -E 's/^\[[[:space:]]*([0-9]+)[[:space:]]*,.*/\1/p')"
+hi="$(printf '%s' "$range" | sed -n -E 's/.*,[[:space:]]*([0-9]+)[[:space:]]*\]$/\1/p')"
+[ -n "$lo" ] && [ -n "$hi" ] || { lo=2; hi=5; }
+lo=$((lo * 60)) hi=$((hi * 60))
+echo $((lo + RANDOM % (hi - lo + 1)))

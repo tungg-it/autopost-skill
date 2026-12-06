@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Stub for node: `node -v` prints the version in $STUB_STATE/node-version
+# (default v22.11.0). The brew/apt-get stubs reset it when installing node.
+echo "node $*" >> "$STUB_LOG"
+v="v22.11.0"
+[ -f "$STUB_STATE/node-version" ] && v="$(cat "$STUB_STATE/node-version")"
+case "${1:-}" in -v|--version) echo "$v" ;; esac
+exit 0

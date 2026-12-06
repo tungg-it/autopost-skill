@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# destination: tell the Platform, Destination kind and Playbook of Destination URLs.
+#
+# Usage: destination <url>...
+#
+# Each Playbook (playbooks/<kind>.md) declares in its front matter which links
+# it handles; this script only applies those rules, so a new Destination kind
+# or Platform needs only a new Playbook:
+#   ---
+#   kind: facebook-page
+#   platform: facebook
+#   confirm_on_page: true        # the URL alone cannot settle the kind
+#   match:                       # ERE, case-insensitive; any one must match
+#     - '^https?://(www\.)?facebook\.com/[a-z0-9.]+/?$'
+#   exclude:                     # optional; any match rejects the URL
+#     - '^https?://[^/]+/(watch|groups)(/|$)'
+#   ---
+#
+# Prints one JSON line per URL, in order:
+#   {"url":"…","platform":"facebook","kind":"facebook-page",
+#    "playbook":"/…/playbooks/facebook-page.md","confirm":true}
+# platform, kind and playbook are null when no Playbook matches. When several
+# match, kind and playbook list them separated by "|" and confirm is true:
+# open the URL and settle the kind with each Playbook's "Recognize" section.
+#
+# Exit: 0 every URL matched a Playbook, 1 at least one did not, 2 usage error.
+# Playbooks live in ../playbooks (override with PLAYBOOKS_DIR).
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PLAYBOOKS_DIR="${PLAYBOOKS_DIR:-$(cd "$SCRIPT_DIR/.." && pwd)/playbooks}"
+
+[ $# -gt 0 ] || { echo "usage: destination <url>..." >&2; exit 2; }
+
+# front <file>: the front matter as "key value" lines; list items as "key value"
+# under their key (match/exclude). Nothing for a file without front matter.
+front() {
+  awk '
+    NR == 1 { if ($0 != "---") exit; next }
+    /^---[[:space:]]*$/ { exit }
+    /^[a-z_]+:[[:space:]]*$/ { list = $1; sub(/:$/, "", list); next }
+    /^[a-z_]+:/ { k = $1; sub(/:$/, "", k); v = $0; sub(/^[^:]*:[[:space:]]*/, "", v); sub(/[[:space:]]+#.*$/, "", v); print k, v; list = ""; next }
+    list != "" && /^[[:space:]]*-[[:space:]]*/ { v = $0; sub(/^[[:space:]]*-[[:space:]]*/, "", v); gsub(/^'"'"'|'"'"'$/, "", v); print list, v }
+  ' "$1"
+}
+
+json_str() { printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"; }
+
+# Load every Playbook's rules once: one record per Playbook.
+books=()
+for f in "$PLAYBOOKS_DIR"/*.md; do
+  [ -f "$f" ] || continue
+  fm="$(front "$f")"
+  printf '%s\n' "$fm" | grep -q '^match ' || continue
+  books+=("$f")
+done
+
+matches() { # matches <book> <url>: the url passes the book's match/exclude rules
+  local fm re ok=1
+  fm="$(front "$1")"
+  while IFS= read -r re; do
+    printf '%s' "$2" | grep -qiE -- "$re" && { ok=0; break; }
+  done <<<"$(printf '%s\n' "$fm" | sed -n 's/^match //p')"
+  [ "$ok" -eq 0 ] || return 1
+  while IFS= read -r re; do
+    [ -n "$re" ] || continue
+    printf '%s' "$2" | grep -qiE -- "$re" && return 1
+  done <<<"$(printf '%s\n' "$fm" | sed -n 's/^exclude //p')"
+  return 0
+}
+
+field() { front "$1" | sed -n "s/^$2 //p" | head -n 1; }
+
+rc=0
+for url in "$@"; do
+  kinds="" paths="" platform="" confirm=false n=0
+  for b in ${books[@]+"${books[@]}"}; do
+    matches "$b" "$url" || continue
+    n=$((n + 1))
+    kinds="${kinds:+$kinds|}$(field "$b" kind)"
+    paths="${paths:+$paths|}$b"
+    [ -n "$platform" ] || platform="$(field "$b" platform)"
+    [ "$(field "$b" confirm_on_page)" = true ] && confirm=true
+  done
+  if [ "$n" -eq 0 ]; then
+    printf '{"url":%s,"platform":null,"kind":null,"playbook":null,"confirm":false}\n' "$(json_str "$url")"
+    rc=1
+    continue
+  fi
+  [ "$n" -gt 1 ] && confirm=true
+  printf '{"url":%s,"platform":%s,"kind":%s,"playbook":%s,"confirm":%s}\n' \
+    "$(json_str "$url")" "$(json_str "$platform")" "$(json_str "$kinds")" "$(json_str "$paths")" "$confirm"
+done
+exit "$rc"

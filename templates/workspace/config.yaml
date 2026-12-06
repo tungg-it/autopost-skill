@@ -1,0 +1,27 @@
+# Autopost settings.
+
+# Browser driven by the agent: chrome or brave. Change it with
+# AUTOPOST_BROWSER=<name> ./autopost.sh install (that also re-registers MCP).
+browser: chrome
+
+# Default language for text the agent writes.
+language: vi
+
+# Pacing per Platform: random pause between Publications on the same
+# Platform (minutes) and the maximum Publications per day.
+pacing:
+  facebook-group:
+    pause_minutes: [2, 5]
+    daily_limit: 20
+  facebook-page:
+    pause_minutes: [2, 5]
+    daily_limit: 20
+  facebook-profile:
+    pause_minutes: [2, 5]
+    daily_limit: 20
+  tiktok:
+    pause_minutes: [2, 5]
+    daily_limit: 10
+  youtube:
+    pause_minutes: [2, 5]
+    daily_limit: 10
