@@ -39,10 +39,11 @@ The switch lasts after this Publication (Facebook keeps acting as the page). Do 
 
 ## Confirm and get the link
 
-1. Wait for the dialog to close (up to 30 s). A toast or "Đang đăng…" / "Posting…" may show briefly.
-2. Reload the page URL. The newest post in the "Bài viết" / "Posts" feed must be by the page and start with the Variant's first line. If it is there, the Publication is `published`.
-3. Get the link: in that post's header, the timestamp ("Vừa xong" / "Just now", "1 phút" / "1m") is a link. Its `href` (strip the query string, keep `/posts/…`, `/permalink…` or `story_fbid=…&id=…`) is the post URL.
-4. If the post is not in the feed after a reload, wait 10 s and reload once more; if still absent, record `uncertain` with what you saw.
+1. Wait for the dialog to close (about 5 s; up to 30 s). No confirmation toast is guaranteed.
+2. Reload the page URL and wait for the Variant's first words to show. The newest post in the "Bài viết" / "Posts" feed must be by the page (header link with the page name, "Đã chia sẻ với Công khai") and its text must equal the Variant. If it is there, the Publication is `published`.
+3. Get the link. In that post's header, under the page name, the timestamp link has an obfuscated, letter-by-letter label and a placeholder `href` (`?__cft__…#?fae`) **until the pointer hovers it**. Hover it, then read its `href`: `https://www.facebook.com/<page>/posts/pfbid…?__cft__…`. Strip the query string; the post URL is `https://www.facebook.com/<page>/posts/pfbid…`.
+4. Open the post URL once: its title starts with "<page name> - <first words of the Variant>". That confirms the link.
+5. If the post is not in the feed after a reload, wait 10 s and reload once more; if still absent, record `uncertain` with what you saw.
 
 Pages have no admin approval: `pending-moderation` does not apply.
 
@@ -57,6 +58,8 @@ Pages have no admin approval: `pending-moderation` does not apply.
 There is no private audience for page posts. Test on a page the user names as their test page, start the text with "[Thử nghiệm Autopost]", and tell the user to delete the post afterwards (or delete it for them only if they ask: post menu "…" → "Xóa bài viết" / "Delete post").
 
 ## Acceptance checklist (manual)
+
+Verified 2026-12-06 on the "Tùng it" test page: dry-run, kept-draft replacement, and a text post with its link.
 
 - [ ] Dry-run on the test page stops at "Cài đặt bài viết" with "Đăng" visible and leaves no draft.
 - [ ] A text post appears on the test page as the page, and its link opens the post.
