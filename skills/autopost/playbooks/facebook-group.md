@@ -23,14 +23,19 @@ Explored on the live UI on 2026-12-06 (Brave, Vietnamese UI, a public group wher
 
 ## Identity
 
-By default the post is by the Session's account. With `as: <page name>`, the post is by that page, which must be a member of the group: in the composer, the Identity (avatar and name) then offers a chooser for the profile or the page. If there is no chooser, or the page is not offered, record `failed`: "the page <name> is not a member of this group".
+By default the post is by the user's personal account; with `as: <page name>`, by that page. The composer has no Identity chooser: Facebook posts as whoever it is **acting as**.
+
+- As a page: switch to it as in `facebook-page.md` "Identity" (open the page, **Chuyển ngay**). In the group the composer's avatar link then reads "Trang cá nhân của <page>" and the dialog header shows the page name.
+- As the person: account menu "Tài khoản, trang cá nhân của bạn" → "Chuyển sang <name>" (see `facebook-profile.md` "Identity").
+
+If, acting as the page, the group shows "Tham gia nhóm" / "Join group" instead of the composer, the page is not a member: record `failed`, "the page <name> is not a member of this group". Never join for the user.
 
 ## Steps
 
 1. Clear overlays (see `facebook-page.md` step 1).
 2. Open the group URL. Click the composer button **Bạn viết gì đi...** / **Write something...** under the cover (find it by position: Facebook keeps drafts, so it may show an unsent draft's text instead).
 3. A dialog "Tạo bài viết" / "Create post" opens:
-   - The switch **"Đăng ẩn danh"** / "Post anonymously" must be **off** (`aria-checked=false`). Never turn it on.
+   - The switch **"Đăng ẩn danh"** / "Post anonymously" (shown only when posting as a person) must be **off** (`aria-checked=false`). Never turn it on.
    - The header shows the Identity name and the group's audience ("Nhóm công khai" / "Nhóm riêng tư"). The button **"Thêm nhóm"** / "Add groups" cross-posts to other groups: leave it.
    - The textbox is "Tạo bài viết công khai..." / "Create a public post..." in a public group ("Bạn viết gì đi..." in a private one).
 4. Replace the text: click the textbox, select all, delete, type the Variant. Check its `innerText` equals the Variant.
@@ -42,11 +47,13 @@ By default the post is by the Session's account. With `as: <page name>`, the pos
 ## Confirm and get the link
 
 1. Wait for the dialog to close (up to 30 s).
-2. **Pending moderation.** If the group requires admin approval, Facebook shows a notice such as "Bài viết của bạn đang chờ quản trị viên phê duyệt" / "Your post is pending admin approval", and the post is not in the feed. Open `https://www.facebook.com/groups/<id>/my_pending_content` ("Nội dung của bạn" → "Đang chờ" / "Your content" → "Pending"): if the Variant's post is there, record `pending-moderation` with `post_url: null` and the note "waiting for admin approval in <group name>". Re-running the Post verifies it later (see `publish-plan`, action `verify`): once approved it becomes `published` with its link; if it is gone and not in the feed, `failed` "declined or removed by the group's admins".
+2. **Pending moderation.** When the group approves posts ("Phê duyệt bài viết: Tất cả bài viết" in its settings), the group page shows "Bài viết đang chờ phê duyệt" and "Bài viết của bạn đang chờ quản trị viên phê duyệt…" / "Your post is pending admin approval", and the post is not in the feed. Open `https://www.facebook.com/groups/<id>/my_pending_content` (heading "Đang chờ · <n>"): if the Variant's post is there, record `pending-moderation` with `post_url: null` and the note "waiting for admin approval in <group name>". This is final for the run (`publish-plan` skips it). When the user asks to check it later: if the post is now in the feed, append a `published` line with its link and the note "approved by the group admin"; if it is neither pending nor in the feed, append `failed`, "declined or removed by the group's admins".
 3. Otherwise reload the group URL, sorted by new posts if the feed offers "Mới nhất" / "New activity". The newest post by the Identity must show the Variant text. Hover its timestamp and read the link (see `facebook-page.md`, "Confirm" step 3): `https://www.facebook.com/groups/<id>/posts/<post id>/`. Strip the query string. Record `published`.
 4. Not found after two reloads 10 s apart: `uncertain` with what you saw.
 
-An admin's or moderator's own post is never held for approval.
+An admin's or moderator's own post is never held for approval. Admins approve in `https://www.facebook.com/groups/<id>/pending_posts` (button "Phê duyệt bài viết của <name>"); Autopost does that only when the user asks.
+
+The group page may jump by itself to `/groups/<id>/spam` ("Có thể là spam") a few seconds after loading for an admin with items to review. Read what you need right after the page loads, and reload if it jumped. Leave that queue alone.
 
 ## Stop and hand over
 
@@ -59,6 +66,5 @@ Use a group the user names as their test group, ideally a **private** group with
 ## Acceptance checklist (manual)
 
 - [x] A share link `/share/g/…` resolves to the group; dry-run stops with "Đăng" enabled, anonymous off, and leaves no draft.
-- [ ] A text post appears in the test group and its link opens it.
-- [ ] A post held for approval is recorded `pending-moderation`, and a later run turns it into `published` with its link.
-- [ ] As a page (`as:`), the post is by the page (ticket #14).
+- [x] A text post by the admin appears in the test group right away, with its `/groups/<id>/posts/<id>/` link (2026-12-06).
+- [x] As the page "Tùng it" (`as:`), the post is held for approval and recorded `pending-moderation`; once the admin approved it, a `published` line with its link was added (2026-12-06).
