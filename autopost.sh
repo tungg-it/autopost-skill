@@ -17,6 +17,8 @@ export AUTOPOST_ROOT
 . "$AUTOPOST_ROOT/lib/mcp.sh"
 # shellcheck source=lib/workspace.sh
 . "$AUTOPOST_ROOT/lib/workspace.sh"
+# shellcheck source=lib/login.sh
+. "$AUTOPOST_ROOT/lib/login.sh"
 # shellcheck source=lib/doctor.sh
 . "$AUTOPOST_ROOT/lib/doctor.sh"
 
@@ -30,6 +32,8 @@ Commands:
              link skills into detected agents, register Playwright MCP,
              create the Workspace (default ~/autopost, override with WORKSPACE)
   uninstall  Remove skill links and MCP registrations; keep the Workspace
+  login      Open Google Chrome on the Browser Profile to sign in to each
+             Platform by hand (close it before the agent posts)
   doctor     Report what is ready and what is missing (non-zero exit if missing)
 EOF
 }
@@ -69,6 +73,7 @@ main() {
   case "$cmd" in
     install) cmd_install ;;
     uninstall) cmd_uninstall ;;
+    login) login_open || exit 1 ;;
     doctor) doctor_run || exit 1 ;;
     -h|--help|help|"") usage ;;
     *) usage >&2; exit 2 ;;
