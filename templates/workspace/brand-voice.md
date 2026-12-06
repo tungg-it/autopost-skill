@@ -16,7 +16,7 @@ Fill this in; the agent follows it whenever it writes or rewrites text.
 
 ## Fixed hashtags
 
-- #tungit #coding #agent
+- #yourbrand
 
 ## Call to action
 
