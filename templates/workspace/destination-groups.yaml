@@ -1,0 +1,10 @@
+# Destination Groups: say "post to <group>" instead of listing URLs.
+# Each Destination has a url and an optional `as` (the Identity to post as;
+# omitted = the Session's own identity).
+
+example-group:
+  - url: https://www.facebook.com/groups/your-group-id
+    as: Your Fanpage Name
+  - url: https://www.facebook.com/your-page
+  - url: https://www.tiktok.com/@your-account
+  - url: https://www.youtube.com/@your-channel
