@@ -4,7 +4,23 @@ Agent skills that publish a Post to social network Destinations by driving a rea
 
 ## Install
 
+One line (needs `git`):
+
 ```sh
+curl -fsSL https://raw.githubusercontent.com/tungg-it/autopost-skill/main/install.sh | bash
+```
+
+This clones the repo into `~/.autopost-skill` and runs `./autopost.sh install`. Running it again updates the clone (`git pull --ff-only`) and re-runs `install`. Options go on the `bash` side of the pipe:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/tungg-it/autopost-skill/main/install.sh | WORKSPACE=~/work/autopost AUTOPOST_DIR=~/src/autopost-skill bash
+```
+
+Manual install:
+
+```sh
+git clone https://github.com/tungg-it/autopost-skill.git ~/.autopost-skill
+cd ~/.autopost-skill
 ./autopost.sh install     # link skills, register Playwright MCP, create the Workspace
 ./autopost.sh doctor      # what is ready / missing, with fixes (exit 1 if anything is missing)
 ./autopost.sh uninstall   # remove skill links and MCP registration; the Workspace is kept
@@ -24,7 +40,7 @@ Requires [bats-core](https://github.com/bats-core/bats-core) (`brew install bats
 bats tests
 ```
 
-Each test runs `autopost.sh` in a temporary HOME with stub agent CLIs (`tests/stubs/`) that log their calls; the real HOME and CLIs are never touched.
+Each test runs `autopost.sh` (or `install.sh`) in a temporary HOME with stub CLIs (`tests/stubs/`, including a `git` that never clones for real) that log their calls; the real HOME and CLIs are never touched.
 
 ## Adding an agent
 
