@@ -3,78 +3,92 @@
 #
 # Usage: destination <url>...
 #
+# Each Playbook (playbooks/<kind>.md) declares in its front matter which links
+# it handles; this script only applies those rules, so a new Destination kind
+# or Platform needs only a new Playbook:
+#   ---
+#   kind: facebook-page
+#   platform: facebook
+#   confirm_on_page: true        # the URL alone cannot settle the kind
+#   match:                       # ERE, case-insensitive; any one must match
+#     - '^https?://(www\.)?facebook\.com/[a-z0-9.]+/?$'
+#   exclude:                     # optional; any match rejects the URL
+#     - '^https?://[^/]+/(watch|groups)(/|$)'
+#   ---
+#
 # Prints one JSON line per URL, in order:
-#   {"url":"https://www.facebook.com/groups/1","platform":"facebook",
-#    "kind":"facebook-group","playbook":"/…/playbooks/facebook-group.md"}
-# platform and kind are null for a link that is not a Destination; playbook is
-# null when no Playbook exists for the kind yet.
+#   {"url":"…","platform":"facebook","kind":"facebook-page",
+#    "playbook":"/…/playbooks/facebook-page.md","confirm":true}
+# platform, kind and playbook are null when no Playbook matches. When several
+# match, kind and playbook list them separated by "|" and confirm is true:
+# open the URL and settle the kind with each Playbook's "Recognize" section.
 #
-# A Facebook name link (facebook.com/<name>, profile.php?id=) can be a page or
-# a profile; the URL alone cannot tell. Its kind is "facebook-page-or-profile"
-# and its playbook is facebook-page.md, whose "Recognize" section tells the two
-# apart on the live page.
-#
-# Exit: 0 every URL has a Playbook, 1 at least one has none, 2 usage error.
+# Exit: 0 every URL matched a Playbook, 1 at least one did not, 2 usage error.
 # Playbooks live in ../playbooks (override with PLAYBOOKS_DIR).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLAYBOOKS_DIR="${PLAYBOOKS_DIR:-$(cd "$SCRIPT_DIR/.." && pwd)/playbooks}"
 
-if [ $# -eq 0 ]; then
-  echo "usage: destination <url>..." >&2
-  exit 2
-fi
+[ $# -gt 0 ] || { echo "usage: destination <url>..." >&2; exit 2; }
 
-# Facebook paths that are never a page, profile or group.
-FB_RESERVED=" watch reel reels marketplace gaming events pages friends messages notifications settings help login latest search stories photo photos video videos share hashtag ads business bookmarks saved memories "
-
-# classify <url>: print "platform kind playbook-name" (empty when unknown).
-classify() {
-  local url="$1" host path first
-  host="$(printf '%s' "$url" | sed -E 's#^[a-zA-Z]+://##; s#/.*$##; s#\?.*$##' | tr 'A-Z' 'a-z')"
-  path="$(printf '%s' "$url" | sed -E 's#^[a-zA-Z]+://[^/?]*##; s#\?.*$##; s#^/+##')"
-  first="${path%%/*}"
-  case "$host" in
-    facebook.com | www.facebook.com | m.facebook.com | web.facebook.com)
-      if [ "$first" = groups ] && [ -n "$(printf '%s' "$path" | cut -d/ -f2)" ]; then
-        echo "facebook facebook-group facebook-group"
-      elif [ "$first" = profile.php ]; then
-        echo "facebook facebook-page-or-profile facebook-page"
-      elif [ -n "$first" ] && [[ " $FB_RESERVED " != *" $first "* ]]; then
-        echo "facebook facebook-page-or-profile facebook-page"
-      fi
-      ;;
-    tiktok.com | www.tiktok.com | m.tiktok.com)
-      case "$first" in @?*) echo "tiktok tiktok tiktok" ;; esac
-      ;;
-    youtube.com | www.youtube.com | m.youtube.com | studio.youtube.com)
-      case "$first" in
-        @?* | channel | c | user) echo "youtube youtube youtube" ;;
-      esac
-      ;;
-  esac
+# front <file>: the front matter as "key value" lines; list items as "key value"
+# under their key (match/exclude). Nothing for a file without front matter.
+front() {
+  awk '
+    NR == 1 { if ($0 != "---") exit; next }
+    /^---[[:space:]]*$/ { exit }
+    /^[a-z_]+:[[:space:]]*$/ { list = $1; sub(/:$/, "", list); next }
+    /^[a-z_]+:/ { k = $1; sub(/:$/, "", k); v = $0; sub(/^[^:]*:[[:space:]]*/, "", v); sub(/[[:space:]]+#.*$/, "", v); print k, v; list = ""; next }
+    list != "" && /^[[:space:]]*-[[:space:]]*/ { v = $0; sub(/^[[:space:]]*-[[:space:]]*/, "", v); gsub(/^'"'"'|'"'"'$/, "", v); print list, v }
+  ' "$1"
 }
 
-json_str() { # json_str <s>: a JSON string literal
-  printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"
+json_str() { printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"; }
+
+# Load every Playbook's rules once: one record per Playbook.
+books=()
+for f in "$PLAYBOOKS_DIR"/*.md; do
+  [ -f "$f" ] || continue
+  fm="$(front "$f")"
+  printf '%s\n' "$fm" | grep -q '^match ' || continue
+  books+=("$f")
+done
+
+matches() { # matches <book> <url>: the url passes the book's match/exclude rules
+  local fm re ok=1
+  fm="$(front "$1")"
+  while IFS= read -r re; do
+    printf '%s' "$2" | grep -qiE -- "$re" && { ok=0; break; }
+  done <<<"$(printf '%s\n' "$fm" | sed -n 's/^match //p')"
+  [ "$ok" -eq 0 ] || return 1
+  while IFS= read -r re; do
+    [ -n "$re" ] || continue
+    printf '%s' "$2" | grep -qiE -- "$re" && return 1
+  done <<<"$(printf '%s\n' "$fm" | sed -n 's/^exclude //p')"
+  return 0
 }
+
+field() { front "$1" | sed -n "s/^$2 //p" | head -n 1; }
 
 rc=0
 for url in "$@"; do
-  read -r platform kind book <<<"$(classify "$url")" || true
-  if [ -z "${platform:-}" ]; then
-    printf '{"url":%s,"platform":null,"kind":null,"playbook":null}\n' "$(json_str "$url")"
+  kinds="" paths="" platform="" confirm=false n=0
+  for b in ${books[@]+"${books[@]}"}; do
+    matches "$b" "$url" || continue
+    n=$((n + 1))
+    kinds="${kinds:+$kinds|}$(field "$b" kind)"
+    paths="${paths:+$paths|}$b"
+    [ -n "$platform" ] || platform="$(field "$b" platform)"
+    [ "$(field "$b" confirm_on_page)" = true ] && confirm=true
+  done
+  if [ "$n" -eq 0 ]; then
+    printf '{"url":%s,"platform":null,"kind":null,"playbook":null,"confirm":false}\n' "$(json_str "$url")"
     rc=1
     continue
   fi
-  if [ -f "$PLAYBOOKS_DIR/$book.md" ]; then
-    pb="$(json_str "$PLAYBOOKS_DIR/$book.md")"
-  else
-    pb=null
-    rc=1
-  fi
-  printf '{"url":%s,"platform":"%s","kind":"%s","playbook":%s}\n' \
-    "$(json_str "$url")" "$platform" "$kind" "$pb"
+  [ "$n" -gt 1 ] && confirm=true
+  printf '{"url":%s,"platform":%s,"kind":%s,"playbook":%s,"confirm":%s}\n' \
+    "$(json_str "$url")" "$(json_str "$platform")" "$(json_str "$kinds")" "$(json_str "$paths")" "$confirm"
 done
 exit "$rc"

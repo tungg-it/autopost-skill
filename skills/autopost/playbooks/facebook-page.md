@@ -1,3 +1,15 @@
+---
+kind: facebook-page
+platform: facebook
+media_limits: facebook-page
+confirm_on_page: true
+match:
+  - '^https?://(www\.|m\.|web\.)?facebook\.com/profile\.php\?id=[0-9]+([&#].*)?$'
+  - '^https?://(www\.|m\.|web\.)?facebook\.com/[a-z0-9.-]+/?([?#].*)?$'
+exclude:
+  - '^https?://[^/]+/(watch|reel|reels|marketplace|gaming|events|pages|friends|messages|notifications|settings|help|login|latest|search|stories|photo|photos|video|videos|share|hashtag|ads|business|bookmarks|saved|memories|groups|home\.php)(/|\?|#|$)'
+---
+
 # Playbook: Facebook page
 
 Publish a Variant to a Facebook page the user manages, as that page. Follow these steps while looking at the live page; when the page differs from what is written here but you can still finish safely, finish and then propose a Playbook diff (see the `autopost` skill). Labels are given in Vietnamese and English; Facebook shows the account's language.
@@ -6,7 +18,7 @@ Explored on the live UI on 2026-12-06 (Brave, Vietnamese UI, page managed from a
 
 ## Recognize
 
-`destination` reports a Facebook name link (`facebook.com/<name>`, `profile.php?id=…`) as `facebook-page-or-profile`. Open the URL and decide:
+A Facebook name link (`facebook.com/<name>`, `profile.php?id=…`) can be a page or a profile, so `destination` reports `confirm: true`. Open the URL and decide:
 
 - **Page** if any of these is shown: the intro line starts with "Trang ·" / "Page ·"; a banner "Chuyển sang Trang của <name> để bắt đầu quản lý" / "Switch to <name>'s Page to start managing it"; the left column "Quản lý trang" / "Manage Page".
 - **Profile** if it shows "Thêm bạn bè" / "Add friend", "Bạn bè" / "Friends" counts, or it is the user's own profile ("Chỉnh sửa trang cá nhân" / "Edit profile") with no page markers.

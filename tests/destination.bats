@@ -1,6 +1,7 @@
 #!/usr/bin/env bats
 # Tests for the destination helper: Platform, Destination kind and Playbook
-# from a Destination URL (ticket #7).
+# of a Destination URL, from the link rules in each Playbook's front matter
+# (tickets #7, #17).
 
 DESTINATION="$BATS_TEST_DIRNAME/../skills/autopost/scripts/destination"
 
@@ -12,55 +13,80 @@ setup() {
 
 has() { case "$output" in *"$1"*) return 0 ;; esac; echo "expected: $1"; echo "got: $output"; return 1; }
 
-@test "a Facebook group link is facebook / facebook-group" {
-  run "$DESTINATION" https://www.facebook.com/groups/123456/
-  [ "$status" -eq 1 ]
-  has '"platform":"facebook","kind":"facebook-group"'
+# playbook <kind> <platform> <confirm> <match-regex> [exclude-regex]
+playbook() {
+  {
+    echo "---"
+    echo "kind: $1"
+    echo "platform: $2"
+    echo "confirm_on_page: $3"
+    echo "match:"
+    echo "  - '$4'"
+    if [ -n "${5:-}" ]; then echo "exclude:"; echo "  - '$5'"; fi
+    echo "---"
+    echo "# Playbook: $1"
+  } > "$PB/$1.md"
 }
 
-@test "a Facebook name link may be a page or a profile until the live page is looked at" {
-  : > "$PB/facebook-page.md"
-  run "$DESTINATION" https://www.facebook.com/tungit.io.vn
+@test "a URL matching a Playbook's link rule gets its kind, platform and path" {
+  playbook tiktok tiktok false '^https?://(www\.)?tiktok\.com/@[^/?#]+/?$'
+  run "$DESTINATION" https://www.tiktok.com/@someone
   [ "$status" -eq 0 ]
-  has '"kind":"facebook-page-or-profile"'
-  has '"playbook":"'"$PB"'/facebook-page.md"'
+  [ "$output" = '{"url":"https://www.tiktok.com/@someone","platform":"tiktok","kind":"tiktok","playbook":"'"$PB"'/tiktok.md","confirm":false}' ]
 }
 
-@test "profile.php?id= and m./web. hosts are Facebook too" {
-  : > "$PB/facebook-page.md"
-  run "$DESTINATION" "https://facebook.com/profile.php?id=100012345" https://m.facebook.com/somepage
+@test "link rules are case-insensitive" {
+  playbook tiktok tiktok false '^https?://(www\.)?tiktok\.com/@[^/?#]+/?$'
+  run "$DESTINATION" HTTPS://WWW.TIKTOK.COM/@Someone
   [ "$status" -eq 0 ]
-  [ "$(grep -c facebook-page-or-profile <<<"$output")" -eq 2 ]
+  has '"kind":"tiktok"'
 }
 
-@test "a kind with a Playbook gets its path; without one, playbook is null and exit is 1" {
-  : > "$PB/tiktok.md"
-  run "$DESTINATION" https://www.tiktok.com/@someone https://www.youtube.com/@chan
+@test "an exclude rule removes a match" {
+  playbook facebook-page facebook true '^https?://(www\.)?facebook\.com/[A-Za-z0-9.]+/?$' '^https?://[^/]+/(watch|groups)(/|$)'
+  run "$DESTINATION" https://www.facebook.com/watch/
   [ "$status" -eq 1 ]
-  has '"platform":"tiktok","kind":"tiktok","playbook":"'"$PB"'/tiktok.md"'
-  has '"platform":"youtube","kind":"youtube","playbook":null'
+  has '"platform":null,"kind":null,"playbook":null,"confirm":false'
 }
 
-@test "YouTube channel and Studio links are youtube" {
-  run "$DESTINATION" https://www.youtube.com/channel/UCabc https://studio.youtube.com/channel/UCabc https://youtube.com/c/name
-  [ "$(grep -c '"kind":"youtube"' <<<"$output")" -eq 3 ]
+@test "confirm_on_page: true is passed on, for kinds the URL cannot settle" {
+  playbook facebook-page facebook true '^https?://(www\.)?facebook\.com/[A-Za-z0-9.]+/?$'
+  run "$DESTINATION" https://www.facebook.com/somename
+  has '"kind":"facebook-page","playbook":"'"$PB"'/facebook-page.md","confirm":true'
 }
 
-@test "an unrecognised link is unknown with exit 1" {
+@test "two matching Playbooks give both kinds as candidates, to settle on the page" {
+  playbook facebook-page facebook true '^https?://(www\.)?facebook\.com/[A-Za-z0-9.]+/?$'
+  playbook facebook-profile facebook true '^https?://(www\.)?facebook\.com/[A-Za-z0-9.]+/?$'
+  run "$DESTINATION" https://www.facebook.com/somename
+  [ "$status" -eq 0 ]
+  has '"kind":"facebook-page|facebook-profile"'
+  has '"confirm":true'
+  has '"playbook":"'"$PB"'/facebook-page.md|'"$PB"'/facebook-profile.md"'
+}
+
+@test "adding a Platform needs only a Playbook file" {
   run "$DESTINATION" https://www.instagram.com/someone
   [ "$status" -eq 1 ]
-  has '"platform":null,"kind":null,"playbook":null'
+  playbook instagram instagram false '^https?://(www\.)?instagram\.com/[^/?#]+/?$'
+  run "$DESTINATION" https://www.instagram.com/someone
+  [ "$status" -eq 0 ]
+  has '"platform":"instagram","kind":"instagram"'
 }
 
-@test "Facebook pages that are not Destinations are unknown" {
-  run "$DESTINATION" https://www.facebook.com/watch/?v=1 https://www.facebook.com/
-  [ "$(grep -c '"kind":null' <<<"$output")" -eq 2 ]
+@test "files without front matter (the template, a README) are ignored" {
+  printf '# Notes\nmatch: .*\n' > "$PB/README.md"
+  run "$DESTINATION" https://example.com/a
+  [ "$status" -eq 1 ]
 }
 
-@test "one JSON line per URL, in order, with the URL echoed" {
-  run "$DESTINATION" https://www.tiktok.com/@a https://www.facebook.com/groups/g
+@test "one JSON line per URL, in order; exit 1 when any URL has no Playbook" {
+  playbook tiktok tiktok false '^https?://(www\.)?tiktok\.com/@[^/?#]+/?$'
+  run "$DESTINATION" https://www.tiktok.com/@a https://example.com/b
+  [ "$status" -eq 1 ]
   [ "$(wc -l <<<"$output" | tr -d ' ')" -eq 2 ]
   [[ "$(sed -n 1p <<<"$output")" == '{"url":"https://www.tiktok.com/@a",'* ]] || return 1
+  [[ "$(sed -n 2p <<<"$output")" == '{"url":"https://example.com/b",'* ]] || return 1
 }
 
 @test "no URL is a usage error (exit 2)" {
@@ -68,9 +94,12 @@ has() { case "$output" in *"$1"*) return 0 ;; esac; echo "expected: $1"; echo "g
   [ "$status" -eq 2 ]
 }
 
-@test "the real facebook-page Playbook is found by default" {
+@test "the real facebook-page Playbook recognises page and profile.php links, not groups or watch" {
   unset PLAYBOOKS_DIR
-  run "$DESTINATION" https://www.facebook.com/tungit.io.vn
+  run "$DESTINATION" https://www.facebook.com/tungit.io.vn "https://m.facebook.com/profile.php?id=100012345" https://web.facebook.com/tungit.io.vn/
   [ "$status" -eq 0 ]
-  has 'playbooks/facebook-page.md"'
+  [ "$(grep -c '"kind":"facebook-page"' <<<"$output")" -eq 3 ]
+  has 'playbooks/facebook-page.md","confirm":true'
+  run "$DESTINATION" https://www.facebook.com/groups/123 https://www.facebook.com/watch/?v=1 https://www.facebook.com/
+  [ "$(grep -c '"kind":"facebook-page"' <<<"$output")" -eq 0 ]
 }
