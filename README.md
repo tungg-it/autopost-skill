@@ -47,3 +47,7 @@ Each test runs `autopost.sh` (or `install.sh`) in a temporary HOME with stub CLI
 ## Adding an agent
 
 Add one descriptor file `lib/agents/<id>.sh` defining `agent_<id>_label`, `_detect`, `_skills_dir`, `_mcp_get`, `_mcp_add`, `_mcp_remove` (contract in `lib/agents.sh`). `install`, `uninstall` and `doctor` pick it up automatically.
+
+## Adding a Platform
+
+A new Destination kind or Platform is added with a Playbook and a few data files, not by changing the main flow: see [docs/adding-a-platform.md](docs/adding-a-platform.md).

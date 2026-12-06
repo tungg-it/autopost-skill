@@ -48,11 +48,10 @@ Done when the folder exists with `source.md` and `post.yaml` (`status: draft`).
 
 A Destination Group named by the user expands with `scripts/destination-group <name>`: one JSON line per Destination with its `url` and `as`. An `as:` the user gives in chat overrides the group's.
 
-Run `scripts/destination <url>...` on every Destination URL. It prints one JSON line per URL with `platform`, `kind` and `playbook`.
+Run `scripts/destination <url>...` on every Destination URL. It prints one JSON line per URL with `platform`, `kind`, `playbook` and `confirm`, matching each URL against the link rules in the Playbooks' front matter.
 
-- `kind: null`: not a recognised Destination.
-- `playbook: null`: no Playbook for that kind yet.
-- `facebook-page-or-profile`: open the URL and decide with the Playbook's "Recognize" section; then the kind needs its own Playbook (`playbooks/<kind>.md`).
+- `kind: null`: no Playbook handles this link (not a Destination, or a kind not supported yet).
+- `confirm: true`: the URL alone cannot settle the kind (a Facebook name link can be a page or a profile; `kind` may list candidates as `a|b`). Open the URL and settle it with the Playbook's "Recognize" section; a kind it names without a Playbook is skipped.
 
 Tell the user every Destination that will be skipped and why **before** Approval. Done when each Destination in `post.yaml` has a kind and a Playbook, and every skipped one was reported.
 
@@ -99,4 +98,11 @@ Show one table: Destination, status, post link (or reason). For `partial`, say t
 
 ## When a Playbook is out of date
 
-If the live page differs from the Playbook but you still published safely, finish the run, then show the user a diff for `playbooks/<kind>.md` describing what you actually saw and did. Write it to the Playbook only when they accept it. If you could not publish, record `failed` with what you saw and propose the diff the same way.
+The Playbook is the user's document: change it only with their consent. When the live page differed from it (a renamed button, an extra dialog, a new step) and you still finished safely, finish the run first, then show a diff for `playbooks/<kind>.md`:
+
+```diff
+-5. Click **Tiếp** / **Next**.
++5. Click **Tiếp** / **Next**. A dialog "Thêm vào tin?" may appear first: click "Không phải bây giờ".
+```
+
+Write only what you saw and did, keep the Playbook's structure, and update its "Explored on" date. Apply the diff when the user accepts it. When you could not publish, record `failed` with what you saw and propose the diff the same way.
