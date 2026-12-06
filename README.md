@@ -1,6 +1,15 @@
-# Autopost
+# Autopost — AI Agent Skills for Social Media Auto-Posting
 
-Agent skills that publish a Post to social network Destinations by driving a real browser. Vocabulary: [GLOSSARY.md](GLOSSARY.md). Decisions: [docs/adr/](docs/adr/).
+Autopost is a set of **agent skills** for [Claude Code](https://claude.com/claude-code) and Codex that **auto-post** content to **Facebook**, **TikTok** and **YouTube** by driving a real browser through **Playwright MCP**, the way a person would. No social media API keys, no third-party posting service.
+
+- **Auto-post to social media** from an AI agent: write a Post once, publish Variants per Platform (Facebook Pages & Groups, TikTok, YouTube).
+- **Browser automation, not APIs**: real Google Chrome (or Brave) with its own persistent profile, so you stay logged in like a normal user.
+- **Brand-voice aware copywriting**: Variants follow your Workspace Brand Voice (tone, banned words, fixed hashtags, calls to action).
+- **Dry runs and recovery**: preview a Post before publishing, and re-run only the Destinations that failed.
+
+Keywords: social media automation, auto post, Claude Code skills, Codex skills, Playwright MCP, browser automation, Facebook auto post, TikTok auto post, YouTube auto post, AI social media manager.
+
+Vocabulary: [GLOSSARY.md](GLOSSARY.md). Decisions: [docs/adr/](docs/adr/).
 
 ## Install
 
