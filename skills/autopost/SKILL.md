@@ -1,8 +1,95 @@
 ---
 name: autopost
-description: Publish a Post to social network Destinations (Facebook, TikTok, YouTube) by driving a real browser through Playwright MCP. Use when the user wants to post content, media or a Destination Group. Placeholder, full flow not written yet.
+description: Publish a Post to social network Destinations (Facebook, TikTok, YouTube) by driving a real browser through Playwright MCP. Use when the user wants to post or publish content to Destination links or a Destination Group, dry-run a Post, or re-run a Post that partly failed.
 ---
 
 # Autopost
 
-Placeholder. The main flow (Post → Variant → media check → Approval → Publication → report) is written in a later ticket.
+Turn the user's chat request into a **Post**, get **Approval** on its **Variants**, then publish each one to its **Destination** by following that Destination kind's **Playbook** in the `autopost-browser` MCP browser. Terms follow the Autopost glossary. Talk to the user in their language (Vietnamese by default).
+
+The Workspace is `$WORKSPACE`, else `~/autopost`. Scripts below live in this skill's `scripts/` folder; Playbooks in `playbooks/`.
+
+## Hard rules
+
+- **Nothing is published without Approval** of the exact Variants, unless the user explicitly waives Approval for this run in their own words ("đăng luôn, không cần duyệt"). Record the waiver.
+- Never type, ask for or store credentials. Never solve or bypass a captcha, 2FA or checkpoint: pause and hand it to the user.
+- Publish one Destination at a time, in the visible browser.
+- After the final post button is clicked, an unconfirmed outcome is `uncertain`, never `failed`: verify on the page before any retry, so nothing is posted twice.
+
+## 1. Create the Post
+
+Create `posts/<YYYY-MM-DD>-<slug>/` in the Workspace (slug: 3–6 lowercase ASCII words from the content; add `-2`, `-3` if taken) holding:
+
+| File | Content |
+|---|---|
+| `source.md` | The user's original text, verbatim, and the absolute paths of any media |
+| `post.yaml` | `status`, `created`, `destinations`, `approval`, `dry_run` (format below) |
+| `variants/<platform>.md` | Exactly the text to publish on that Platform (`facebook.md`, `tiktok.md`, `youtube.md`) |
+| `publications.jsonl` | One JSON line appended per Publication attempt (format below) |
+
+```yaml
+status: draft            # draft → awaiting-approval → approved → publishing → done | partial
+created: 2026-12-06T14:30:00+07:00
+dry_run: false
+destinations:
+  - url: https://www.facebook.com/tungit.io.vn
+    platform: facebook
+    kind: facebook-page
+    playbook: facebook-page
+    as: null             # Identity from the request or Destination Group; null = the Session's own
+approval:
+  status: pending        # pending | approved | waived
+  at: null
+  words: null            # the user's approving (or waiving) message, quoted
+```
+
+Done when the folder exists with `source.md` and `post.yaml` (`status: draft`).
+
+## 2. Resolve the Destinations
+
+Run `scripts/destination <url>...` on every Destination URL (a named Destination Group expands to its URLs from `destination-groups.yaml`, with their `as:`). It prints one JSON line per URL with `platform`, `kind` and `playbook`.
+
+- `kind: null`: not a recognised Destination.
+- `playbook: null`: no Playbook for that kind yet.
+- `facebook-page-or-profile`: open the URL and decide with the Playbook's "Recognize" section; then the kind needs its own Playbook (`playbooks/<kind>.md`).
+
+Tell the user every Destination that will be skipped and why **before** Approval. Done when each Destination in `post.yaml` has a kind and a Playbook, and every skipped one was reported.
+
+## 3. Write the Variants
+
+One Variant per Platform in the Post. When the user gave the text, use it unchanged. When they ask you to write or rewrite, follow `autopost-write`. Done when every Platform has its `variants/<platform>.md`.
+
+## 4. Approval
+
+Set `status: awaiting-approval` and show one table, then wait:
+
+| # | Destination | Kind | Identity | Variant |
+|---|---|---|---|---|
+| 1 | link | facebook-page | Tùng it | the full text |
+
+Below it, list skipped Destinations and say whether this is a **dry-run**. The user may approve, edit a Variant in words, or drop a Destination. Any change returns the Post to `awaiting-approval` and you show the table again. On approval, set `approval` (`status: approved`, `at`, the user's `words`) and `status: approved`. Done when `post.yaml` records an approval or waiver of the Variants exactly as shown.
+
+## 5. Publish
+
+Set `status: publishing`. For each Destination in order:
+
+1. Skip it when its latest line in `publications.jsonl` is `published` or `pending-moderation`. When it is `uncertain`, first check on the Destination (the Playbook's "Confirm" section) whether the post is already there.
+2. Follow its Playbook from top to bottom, with the Variant of its Platform. In a dry-run, stop where the Playbook says.
+3. Append its Publication line.
+4. When the Playbook says to hand over (expired Session, captcha, checkpoint), pause and say exactly what the user must do; use `autopost-login` for an expired Session. Resume this Destination when they say it is done.
+
+```json
+{"at":"2026-12-06T14:35:10+07:00","destination":"https://www.facebook.com/tungit.io.vn","kind":"facebook-page","identity":"Tùng it","variant":"variants/facebook.md","status":"published","post_url":"https://www.facebook.com/…","error":null}
+```
+
+`status` is one of `published`, `pending-moderation`, `failed`, `uncertain`, `deferred`, `dry-run`. Put a plain-language reason in `error` for anything other than `published` / `dry-run`.
+
+Then set the Post's `status`: `done` when every Destination is `published` or `pending-moderation`, else `partial`. A dry-run leaves it `approved` and sets `dry_run: true` only for that run's lines.
+
+## 6. Report
+
+Show one table: Destination, status, post link (or reason). For `partial`, say that running the Post again publishes only the Destinations not yet done.
+
+## When a Playbook is out of date
+
+If the live page differs from the Playbook but you still published safely, finish the run, then show the user a diff for `playbooks/<kind>.md` describing what you actually saw and did. Write it to the Playbook only when they accept it. If you could not publish, record `failed` with what you saw and propose the diff the same way.
