@@ -60,3 +60,7 @@ Add one descriptor file `lib/agents/<id>.sh` defining `agent_<id>_label`, `_dete
 ## Adding a Platform
 
 A new Destination kind or Platform is added with a Playbook and a few data files, not by changing the main flow: see [docs/adding-a-platform.md](docs/adding-a-platform.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).
