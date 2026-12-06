@@ -5,7 +5,7 @@ agent_claude_code_detect()     { command -v claude >/dev/null 2>&1; }
 agent_claude_code_skills_dir() { echo "$HOME/.claude/skills"; }
 
 agent_claude_code_mcp_get() {
-  claude mcp get "$1" >/dev/null 2>&1
+  claude mcp get "$1" 2>/dev/null
 }
 
 agent_claude_code_mcp_add() {

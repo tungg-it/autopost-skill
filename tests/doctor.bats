@@ -18,7 +18,7 @@ load test_helper
   run "$AUTOPOST" doctor
   [ "$status" -eq 1 ]
   output_has "MISSING Claude Code skill autopost-write (fix: ./autopost.sh install)"
-  output_has "MISSING Claude Code MCP autopost-browser (fix: ./autopost.sh install)"
+  output_has "MISSING Claude Code MCP autopost-browser (Google Chrome) (fix: ./autopost.sh install)"
   output_has "MISSING Workspace $HOME/autopost (fix: ./autopost.sh install)"
 }
 

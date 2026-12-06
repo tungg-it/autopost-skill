@@ -6,7 +6,8 @@
 #   label              human-readable name, e.g. "Claude Code"
 #   detect             exit 0 when the agent is installed on this machine
 #   skills_dir         print the directory the agent loads skills from
-#   mcp_get NAME       exit 0 when MCP server NAME is registered
+#   mcp_get NAME       exit 0 when MCP server NAME is registered, printing
+#                      its registration (command and args) on stdout
 #   mcp_add NAME CMD.. register MCP server NAME running CMD..
 #   mcp_remove NAME    unregister MCP server NAME
 #

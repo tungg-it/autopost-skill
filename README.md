@@ -28,9 +28,10 @@ cd ~/.autopost-skill
 
 `install` is safe to re-run: it skips what is already in place and never overwrites a file in the Workspace.
 
-- **Tools**: installs whatever is missing of Node.js >= 20, ffmpeg (ffprobe), Google Chrome and Playwright MCP (`npm install -g @playwright/mcp@latest`). macOS uses Homebrew (`brew install node ffmpeg`, `brew install --cask google-chrome`); Linux (Ubuntu/Debian, including WSL) uses `apt-get` with `sudo` (Node.js from NodeSource, Chrome from Google's `.deb`). Other systems are refused with an error. Tools already present are skipped.
+- **Tools**: installs whatever is missing of Node.js >= 20, ffmpeg (ffprobe), the browser (Google Chrome, or Brave with `AUTOPOST_BROWSER=brave`) and Playwright MCP (`npm install -g @playwright/mcp@latest`). macOS uses Homebrew (`brew install node ffmpeg`, `brew install --cask google-chrome`); Linux (Ubuntu/Debian, including WSL) uses `apt-get` with `sudo` (Node.js from NodeSource, Chrome from Google's `.deb`, Brave from its official installer). Other systems are refused with an error. Tools already present are skipped.
 - **Agents**: Claude Code (detected by the `claude` command, skills in `~/.claude/skills`) and Codex (detected by the `codex` command, skills in `~/.codex/skills`, MCP via `codex mcp add`). Every detected agent is set up; with none, install says so and names the supported ones. The skills `autopost`, `autopost-write` and `autopost-login` are symlinks, so `git pull` updates them.
-- **Browser**: registers the MCP server `autopost-browser` (`npx -y @playwright/mcp@latest --browser chrome --user-data-dir <Workspace>/.browser-profile --allow-unrestricted-file-access`): real Google Chrome, headed, with its own Browser Profile.
+- **Browser**: registers the MCP server `autopost-browser` (`npx -y @playwright/mcp@latest --browser chrome --user-data-dir <Workspace>/.browser-profile --allow-unrestricted-file-access`): real Google Chrome, headed, with its own Browser Profile. With Brave, `--browser chrome` is replaced by `--executable-path <Brave binary>`.
+- **Choosing Brave**: `AUTOPOST_BROWSER=brave ./autopost.sh install`. The choice is saved as `browser:` in the Workspace `config.yaml`; `login` and `doctor` use it. Re-running install with another browser re-registers MCP. Sessions do not carry across browsers: sign in again after switching.
 - **Workspace**: `~/autopost` by default; set `WORKSPACE=/path` to change it. Contains `brand-voice.md`, `destination-groups.yaml`, `config.yaml` (Pacing, language), `posts/` and `.browser-profile/`.
 
 ## Tests

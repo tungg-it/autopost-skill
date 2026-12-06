@@ -6,7 +6,7 @@ agent_codex_detect()     { command -v codex >/dev/null 2>&1; }
 agent_codex_skills_dir() { echo "$HOME/.codex/skills"; }
 
 agent_codex_mcp_get() {
-  codex mcp get "$1" >/dev/null 2>&1
+  codex mcp get "$1" 2>/dev/null
 }
 
 agent_codex_mcp_add() {

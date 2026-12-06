@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Stub for macOS `open`: logs argv.
+echo "open $*" >> "$STUB_LOG"
+exit 0

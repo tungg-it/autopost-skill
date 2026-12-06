@@ -21,7 +21,7 @@ doctor_agent() {
   for s in $SKILLS; do
     doctor_check "$label skill $s" "$DOCTOR_FIX_INSTALL" skills_is_ours "$dir/$s"
   done
-  doctor_check "$label MCP $MCP_NAME" "$DOCTOR_FIX_INSTALL" agent_call "$id" mcp_get "$MCP_NAME"
+  doctor_check "$label MCP $MCP_NAME ($(browser_label))" "$DOCTOR_FIX_INSTALL" mcp_current "$id"
 }
 
 doctor_workspace() {
