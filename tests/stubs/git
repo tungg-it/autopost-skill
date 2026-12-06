@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Stub for git. Logs argv to $STUB_LOG and never touches the network.
+# `git clone <url> <dir>` creates <dir> as a fake checkout whose autopost.sh
+# logs its own calls (with the WORKSPACE it saw) instead of installing.
+# Set STUB_GIT_FAIL=1 to make every git call fail.
+echo "git $*" >> "$STUB_LOG"
+if [ -n "${STUB_GIT_FAIL:-}" ]; then
+  echo "fatal: stub failure" >&2
+  exit 128
+fi
+case "${1:-}" in
+  clone)
+    dir="${*: -1}"
+    mkdir -p "$dir/.git"
+    cat > "$dir/autopost.sh" <<'SH'
+#!/usr/bin/env bash
+echo "autopost.sh $* WORKSPACE=${WORKSPACE:-}" >> "$STUB_LOG"
+SH
+    chmod +x "$dir/autopost.sh"
+    ;;
+esac
+exit 0
