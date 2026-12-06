@@ -44,7 +44,7 @@ load test_helper
 @test "doctor reports when no supported agent is installed" {
   run "$AUTOPOST" doctor
   [ "$status" -eq 1 ]
-  output_has "MISSING supported agent (fix: install one of: Claude Code)"
+  output_has "MISSING supported agent (fix: install one of: Claude Code, Codex)"
 }
 
 @test "doctor checks the custom WORKSPACE" {

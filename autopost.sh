@@ -34,6 +34,11 @@ Commands:
 EOF
 }
 
+# warn_no_agent <detail>: say no supported agent CLI is on PATH, and which we support.
+warn_no_agent() {
+  warn "No supported agent found on PATH (supported: $(agents_all_labels)). $1"
+}
+
 cmd_install() {
   local found=0 id
   deps_install || exit 1
@@ -44,16 +49,18 @@ cmd_install() {
     skills_link "$(agent_call "$id" skills_dir)"
     mcp_register "$id"
   done
-  [ "$found" -eq 1 ] || warn "No supported agent found (looked for: $(agents_all_labels))."
+  [ "$found" -eq 1 ] || warn_no_agent "Skills were not linked and no MCP server was registered. Install one, then re-run ./autopost.sh install."
 }
 
 cmd_uninstall() {
-  local id
+  local found=0 id
   for id in $(agents_detected); do
+    found=1
     say "$(agent_call "$id" label):"
     skills_unlink "$(agent_call "$id" skills_dir)"
     mcp_unregister "$id"
   done
+  [ "$found" -eq 1 ] || warn_no_agent "Nothing to unlink or unregister."
   say "Workspace $(workspace_dir) kept."
 }
 
