@@ -17,6 +17,7 @@ setup_file() {
   gen -f lavfi -i "testsrc=size=1080x1080" -frames:v 1 "$d/square.png"
   gen -f lavfi -i "testsrc=size=1080x1350" -frames:v 1 "$d/portrait.jpg"
   gen -f lavfi -i "sine=duration=2" "$d/audio-only.m4a"
+  gen -display_rotation 90 -i "$d/landscape-short.mp4" -c copy "$d/rotated-vertical.mp4"
   printf 'not media at all' > "$d/notes.mp4"
 }
 
@@ -73,4 +74,114 @@ setup() {
   [[ "$output" == *'"check":"format","actual":"mkv","expected":"mp4 mov webm"'* ]]
   run "$MEDIA_CHECK" youtube "$FX/vertical-short.mkv"
   [ "$status" -eq 0 ]
+}
+
+@test "images pass a Facebook page post" {
+  run "$MEDIA_CHECK" facebook-page "$FX/square.png" "$FX/portrait.jpg"
+  [ "$status" -eq 0 ]
+  [ "$output" = '{"kind":"facebook-page","ok":true,"warnings":[]}' ]
+}
+
+@test "YouTube does not accept images" {
+  run "$MEDIA_CHECK" youtube "$FX/square.png"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *'"file":"","check":"image_count","actual":"1","expected":"0"'* ]]
+}
+
+@test "TikTok takes one video per post" {
+  run "$MEDIA_CHECK" tiktok "$FX/vertical-short.mp4" "$FX/vertical-short.mp4"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *'"check":"video_count","actual":"2","expected":"0-1"'* ]]
+}
+
+@test "TikTok does not mix images and video in one post" {
+  run "$MEDIA_CHECK" tiktok "$FX/vertical-short.mp4" "$FX/portrait.jpg"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *'"check":"mixed_media"'* ]]
+}
+
+@test "a file that is not media warns as unreadable" {
+  run "$MEDIA_CHECK" facebook-group "$FX/notes.mp4"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *'"check":"unreadable"'* ]]
+}
+
+@test "an audio-only file warns that it has no picture" {
+  run "$MEDIA_CHECK" facebook-profile "$FX/audio-only.m4a"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *'"check":"no_video_stream"'* ]]
+}
+
+@test "a missing file is a usage error (exit 2)" {
+  run "$MEDIA_CHECK" tiktok "$FX/does-not-exist.mp4"
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"does-not-exist.mp4"* ]]
+}
+
+@test "no files is a usage error (exit 2)" {
+  run "$MEDIA_CHECK" tiktok
+  [ "$status" -eq 2 ]
+}
+
+@test "a phone video stored landscape but rotated 90 degrees counts as vertical" {
+  run "$MEDIA_CHECK" tiktok "$FX/rotated-vertical.mp4"
+  [ "$status" -eq 0 ]
+}
+
+@test "file paths are JSON-escaped" {
+  cp "$FX/landscape-short.mp4" "$BATS_TEST_TMPDIR/say \"hi\".mp4"
+  run "$MEDIA_CHECK" tiktok "$BATS_TEST_TMPDIR/say \"hi\".mp4"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *'say \"hi\".mp4"'* ]]
+}
+
+@test "output is valid JSON even with many warnings and odd file names" {
+  command -v python3 >/dev/null || skip "python3 not available to validate JSON"
+  local odd="$BATS_TEST_TMPDIR/tab	and\\slash.mp4"
+  cp "$FX/landscape-short.mp4" "$odd"
+  run "$MEDIA_CHECK" youtube-shorts "$odd" "$FX/notes.mp4" \
+    "$FX/audio-only.m4a" "$FX/square.png"
+  [ "$status" -eq 1 ]
+  printf '%s' "$output" | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+assert d["kind"] == "youtube-shorts" and d["ok"] is False
+checks = sorted(w["check"] for w in d["warnings"])
+assert checks == ["aspect_ratio", "image_count", "no_video_stream", "unreadable"], checks
+assert any(w["file"].endswith("tab\tand\\slash.mp4") for w in d["warnings"]), d
+'
+}
+
+@test "missing ffprobe is an environment error (exit 2)" {
+  PATH="/usr/bin:/bin" run "$MEDIA_CHECK" tiktok "$FX/vertical-short.mp4"
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"ffprobe"* ]]
+}
+
+@test "--list-kinds lists every supported Destination kind" {
+  run "$MEDIA_CHECK" --list-kinds
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(printf '%s\n' facebook-group facebook-page facebook-profile tiktok youtube youtube-shorts)" ]
+}
+
+@test "checking never modifies the media files" {
+  local before after
+  before="$(cd "$FX" && ls -l && cksum *)"
+  run "$MEDIA_CHECK" tiktok "$FX"/*.mp4 "$FX"/*.mkv "$FX"/*.png "$FX"/*.jpg "$FX"/*.m4a
+  [ "$status" -eq 1 ]
+  after="$(cd "$FX" && ls -l && cksum *)"
+  [ "$before" = "$after" ]
+}
+
+@test "too many images for the Destination kind" {
+  ln -s "$FX/square.png" "$BATS_TEST_TMPDIR/a.png"
+  ln -s "$FX/square.png" "$BATS_TEST_TMPDIR/b.png"
+  ln -s "$FX/square.png" "$BATS_TEST_TMPDIR/c.png"
+  MEDIA_LIMITS_DIR="$BATS_TEST_TMPDIR/limits"
+  mkdir -p "$MEDIA_LIMITS_DIR"
+  printf 'image_formats=png\nmax_images=2\n' > "$MEDIA_LIMITS_DIR/tiny.conf"
+  MEDIA_LIMITS_DIR="$MEDIA_LIMITS_DIR" run "$MEDIA_CHECK" tiny \
+    "$BATS_TEST_TMPDIR/a.png" "$BATS_TEST_TMPDIR/b.png" "$BATS_TEST_TMPDIR/c.png"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *'"check":"image_count","actual":"3","expected":"0-2"'* ]]
 }

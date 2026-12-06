@@ -4,7 +4,26 @@
 #
 # Usage: media-check <destination-kind> <file>...
 #        media-check --list-kinds
-# Exit: 0 no warnings, 1 warnings, 2 usage/environment error.
+#
+# The files are the media of one Post. Prints one JSON object on stdout:
+#   {"kind":"tiktok","ok":false,"warnings":[
+#     {"file":"/p/a.mp4","check":"aspect_ratio","actual":"1280x720 (1.778)",
+#      "expected":"0.5-0.6","message":"..."}]}
+# check is one of: unreadable, no_video_stream, format, resolution, duration,
+# aspect_ratio (per file) and video_count, image_count, mixed_media (per Post,
+# with "file":"").
+#
+# Exit: 0 no warnings, 1 warnings, 2 usage/environment error (message on stderr).
+#
+# Limits live in media-limits/<destination-kind>.conf (override the directory
+# with MEDIA_LIMITS_DIR). Adding a Destination kind means adding one such file.
+# Keys (all optional; a missing key means no limit):
+#   video_formats, image_formats  space-separated file extensions
+#   min_aspect, max_aspect        video width/height, e.g. 0.5625 for 9:16
+#   min_duration, max_duration    video seconds
+#   min_short_side                pixels on the shorter side (video and image)
+#   max_videos, max_images        files per Post; 0 means not accepted
+#   allow_mixed                   "no" if videos and images cannot share a Post
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -28,7 +47,7 @@ list_kinds() {
     [ -e "$f" ] || continue
     f="${f##*/}"
     printf '%s\n' "${f%.conf}"
-  done
+  done | LC_ALL=C sort
 }
 
 [ $# -ge 1 ] || { usage; exit 2; }
@@ -43,11 +62,16 @@ case "$KIND" in
 esac
 LIMITS_FILE="$LIMITS_DIR/$KIND.conf"
 [ -f "$LIMITS_FILE" ] || die "unknown destination kind: $KIND (see --list-kinds)"
+[ $# -ge 1 ] || { usage; exit 2; }
+for f in "$@"; do
+  [ -f "$f" ] && [ -r "$f" ] || die "no such readable file: $f"
+done
 
 # --- limits ---------------------------------------------------------------
 # Each <kind>.conf holds `key=value` lines; blank lines and `#` comments are ignored.
 # Known keys become LIMIT_<key>; a missing key means "no limit".
-LIMIT_KEYS="video_formats image_formats min_aspect max_aspect min_duration max_duration min_short_side"
+LIMIT_KEYS="video_formats image_formats min_aspect max_aspect min_duration max_duration"
+LIMIT_KEYS="$LIMIT_KEYS min_short_side max_videos max_images allow_mixed"
 for k in $LIMIT_KEYS; do printf -v "LIMIT_$k" '%s' ''; done
 while IFS= read -r line || [ -n "$line" ]; do
   line="${line%%#*}"
@@ -100,8 +124,19 @@ check_file() {
     esac
   done <<< "$probe"
 
+  if [ -z "$format" ]; then
+    warn "$file" unreadable "" "a video or image file" "ffprobe cannot read this file as media"
+    return 0
+  fi
+  if [ -z "$width" ] || [ -z "$height" ]; then
+    warn "$file" no_video_stream "$format" "a video or image file" \
+      "file has no picture (audio only?); $KIND needs a video or an image"
+    return 0
+  fi
+
   local type=video
   case "$format" in image2|*_pipe|gif|webp) type=image ;; esac
+  if [ "$type" = video ]; then VIDEOS=$((VIDEOS + 1)); else IMAGES=$((IMAGES + 1)); fi
 
   local ext="" allowed
   case "${file##*/}" in *.*) ext="$(printf '%s' "${file##*.}" | tr '[:upper:]' '[:lower:]')" ;; esac
@@ -134,7 +169,7 @@ check_file() {
   fi
   case "$rotation" in 90|270) local t="$width"; width="$height"; height="$t" ;; esac
 
-  if [ -n "$width" ] && [ -n "$height" ]; then
+  if [ "$type" = video ] && [ -n "$width" ] && [ -n "$height" ]; then
     local aspect
     aspect="$(awk -v w="$width" -v h="$height" 'BEGIN { printf "%.3f", w / h }')"
     if { [ -n "$LIMIT_min_aspect" ] && lt "$aspect" "$LIMIT_min_aspect"; } ||
@@ -145,9 +180,28 @@ check_file() {
   fi
 }
 
+VIDEOS=0
+IMAGES=0
 for f in "$@"; do
   check_file "$f"
 done
+
+# Post-level checks: these concern the set of files, so "file" is empty.
+count_check() { # count_check <check> <count> <max> <noun>
+  [ -n "$3" ] || return 0
+  [ "$2" -le "$3" ] && return 0
+  if [ "$3" -eq 0 ]; then
+    warn "" "$1" "$2" "0" "$KIND does not accept ${4}s"
+  else
+    warn "" "$1" "$2" "0-$3" "$KIND accepts at most $3 ${4}(s) per post; got $2"
+  fi
+}
+count_check video_count "$VIDEOS" "$LIMIT_max_videos" video
+count_check image_count "$IMAGES" "$LIMIT_max_images" image
+if [ "$LIMIT_allow_mixed" = no ] && [ "$VIDEOS" -gt 0 ] && [ "$IMAGES" -gt 0 ]; then
+  warn "" mixed_media "$VIDEOS video(s), $IMAGES image(s)" "videos or images, not both" \
+    "$KIND does not mix videos and images in one post"
+fi
 
 if [ -n "$WARNINGS" ]; then
   printf '{"kind":%s,"ok":false,"warnings":[%s]}\n' "$(json_str "$KIND")" "$WARNINGS"
