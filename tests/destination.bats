@@ -113,3 +113,12 @@ playbook() {
   run "$DESTINATION" https://www.tiktok.com/@.tung_it/video/123 https://www.tiktok.com/foryou
   [ "$(grep -c '"kind":null' <<<"$output")" -eq 2 ]
 }
+
+@test "the real YouTube Playbook takes channel links by handle, id or Studio" {
+  unset PLAYBOOKS_DIR
+  run "$DESTINATION" https://www.youtube.com/@tungit https://www.youtube.com/channel/UCo27JH0nQjvPfJA6VNGo6-A https://studio.youtube.com/channel/UCo27JH0nQjvPfJA6VNGo6-A/
+  [ "$status" -eq 0 ]
+  [ "$(grep -c '"kind":"youtube","playbook":"[^"]*playbooks/youtube.md","confirm":false' <<<"$output")" -eq 3 ]
+  run "$DESTINATION" "https://www.youtube.com/watch?v=abc" https://www.youtube.com/shorts/abc
+  [ "$(grep -c '"kind":null' <<<"$output")" -eq 2 ]
+}
