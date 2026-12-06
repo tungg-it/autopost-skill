@@ -122,3 +122,12 @@ playbook() {
   run "$DESTINATION" "https://www.youtube.com/watch?v=abc" https://www.youtube.com/shorts/abc
   [ "$(grep -c '"kind":null' <<<"$output")" -eq 2 ]
 }
+
+@test "the real facebook-group Playbook takes group links and group share links only" {
+  unset PLAYBOOKS_DIR
+  run "$DESTINATION" https://www.facebook.com/groups/360416613298784/ https://m.facebook.com/groups/tuhocbackend https://www.facebook.com/share/g/1Fqp9V6AtM/
+  [ "$status" -eq 0 ]
+  [ "$(grep -c '"kind":"facebook-group","playbook":"[^"]*playbooks/facebook-group.md","confirm":false' <<<"$output")" -eq 3 ]
+  run "$DESTINATION" https://www.facebook.com/share/p/1AbCd/
+  [ "$status" -eq 1 ]
+}

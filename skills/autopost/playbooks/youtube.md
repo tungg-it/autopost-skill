@@ -48,6 +48,8 @@ Always the signed-in channel; an `as:` on this Destination is ignored (say so in
 
 YouTube has no moderation step: `pending-moderation` does not apply.
 
+**Studio walks off by itself.** A Studio tour (a button "Bỏ qua phần hướng dẫn" / "Skip tour" in the DOM) can move the tab to a video's details or analytics page a few seconds after a page loads. If the URL changed without a click, open the list again and act right after it loads; never act on a page you did not open.
+
 ## Stop and hand over
 
 - Redirect to `accounts.google.com`: Session expired. Pause; use `autopost-login` for YouTube.
