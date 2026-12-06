@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Stub for the Claude Code CLI. Logs argv to $STUB_LOG and keeps MCP
+# registrations in $STUB_STATE/claude-mcp/<name> so `mcp get` reflects
+# earlier `mcp add` / `mcp remove` calls.
+echo "claude $*" >> "$STUB_LOG"
+dir="$STUB_STATE/claude-mcp"
+mkdir -p "$dir"
+[ "${1:-}" = "mcp" ] || exit 0
+sub="${2:-}"
+shift 2
+name=""
+while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do
+  case "$1" in
+    -s|--scope) shift 2 ;;
+    *) name="$1"; shift ;;
+  esac
+done
+[ "${1:-}" = "--" ] && shift
+case "$sub" in
+  add) echo "$*" > "$dir/$name" ;;
+  get)
+    if [ -f "$dir/$name" ]; then cat "$dir/$name"; exit 0; fi
+    echo "No MCP server found with name: $name" >&2
+    exit 1
+    ;;
+  remove)
+    if [ -f "$dir/$name" ]; then rm "$dir/$name"; exit 0; fi
+    exit 1
+    ;;
+esac
+exit 0
