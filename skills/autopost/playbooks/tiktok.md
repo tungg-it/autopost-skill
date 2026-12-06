@@ -41,11 +41,11 @@ Always the signed-in account; an `as:` on this Destination is ignored (say so in
 
 ## Confirm and get the link
 
-1. After **Post**, wait for TikTok Studio to leave the upload form (a confirmation or the "Posts" list; up to 60 s).
+1. After **Post**, TikTok Studio goes to `https://www.tiktok.com/tiktokstudio/content` by itself (within about 6 s; allow 60 s). The onboarding popups of step 4 may not show at all on later runs.
 2. Open `https://www.tiktok.com/tiktokstudio/content` (Studio "Posts"). The newest row must show the Variant's first words and the chosen visibility ("Only you" in test mode). While TikTok processes the video the row shows a processing state; wait 30 s and reload until it is gone (up to 5 minutes; then record `published` with the note "video still processing").
 3. The post's link is `https://www.tiktok.com/@<handle>/video/<id>`: take it from the row's link or open the row and read it. Open it once to confirm the video page loads with the caption.
 
-TikTok has no moderation step visible at posting time: `pending-moderation` does not apply. A row marked as restricted or "under review" is recorded `published` with that note in `error`.
+Right after posting, the row shows "Content under review" next to the visibility: TikTok's automatic review, not an admin approval. The video page already plays, so record `published` with that note in `error`; `pending-moderation` does not apply. A row marked as restricted is recorded the same way, with its text.
 
 ## Stop and hand over
 
@@ -60,5 +60,5 @@ Set "Who can see this post" to **Only you**. Only the user sees the video; delet
 ## Acceptance checklist (manual)
 
 - [x] Dry-run stops with "Only you" and **Post** enabled, and **Discard** leaves no draft.
-- [ ] A video posted as "Only you" appears in Studio "Posts", processing finishes, and its link opens it.
-- [ ] Re-running the Post skips this Destination.
+- [x] A video posted as "Only you" appears in Studio "Posts" as "Only me", and its link opens it and plays (2026-12-06).
+- [x] Re-running the Post skips this Destination (`publish-plan` gives `skip`).

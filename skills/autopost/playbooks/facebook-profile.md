@@ -58,5 +58,5 @@ Choose "Chỉ mình tôi" / "Only me" as the audience (above). Only the user see
 ## Acceptance checklist (manual)
 
 - [x] Dry-run stops at "Cài đặt bài viết" with "Chỉ mình tôi" and "Đăng" visible, and leaves no draft; the default audience stays unchanged.
-- [ ] A text post appears on the profile as "Chỉ mình tôi", and its link opens it.
-- [ ] Re-running the Post skips this Destination.
+- [x] A text post appears on the profile as "Chỉ mình tôi", its timestamp gives the `/posts/pfbid…` link, and the default audience stays "Công khai" (2026-12-06).
+- [x] Re-running the Post skips this Destination (`publish-plan` gives `skip`).
