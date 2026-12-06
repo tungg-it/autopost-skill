@@ -94,12 +94,31 @@ playbook() {
   [ "$status" -eq 2 ]
 }
 
-@test "the real facebook-page Playbook recognises page and profile.php links, not groups or watch" {
+@test "the real Facebook Playbooks leave page vs profile to the live page, and skip watch and the home page" {
   unset PLAYBOOKS_DIR
-  run "$DESTINATION" https://www.facebook.com/tungit.io.vn "https://m.facebook.com/profile.php?id=100012345" https://web.facebook.com/tungit.io.vn/
+  run "$DESTINATION" https://www.facebook.com/tungit.io.vn "https://m.facebook.com/profile.php?id=100012345" https://web.facebook.com/tungtt.dev/
   [ "$status" -eq 0 ]
-  [ "$(grep -c '"kind":"facebook-page"' <<<"$output")" -eq 3 ]
-  has 'playbooks/facebook-page.md","confirm":true'
-  run "$DESTINATION" https://www.facebook.com/groups/123 https://www.facebook.com/watch/?v=1 https://www.facebook.com/
-  [ "$(grep -c '"kind":"facebook-page"' <<<"$output")" -eq 0 ]
+  [ "$(grep -c '"kind":"facebook-page|facebook-profile"' <<<"$output")" -eq 3 ]
+  has 'playbooks/facebook-page.md|'
+  has 'playbooks/facebook-profile.md","confirm":true'
+  run "$DESTINATION" https://www.facebook.com/watch/?v=1 https://www.facebook.com/
+  [ "$(grep -c 'facebook-page' <<<"$output")" -eq 0 ]
+}
+
+@test "the real TikTok Playbook takes account links, including handles with dots" {
+  unset PLAYBOOKS_DIR
+  run "$DESTINATION" https://www.tiktok.com/@.tung_it "https://www.tiktok.com/@.tung_it?lang=en"
+  [ "$status" -eq 0 ]
+  [ "$(grep -c '"kind":"tiktok","playbook":"[^"]*playbooks/tiktok.md","confirm":false' <<<"$output")" -eq 2 ]
+  run "$DESTINATION" https://www.tiktok.com/@.tung_it/video/123 https://www.tiktok.com/foryou
+  [ "$(grep -c '"kind":null' <<<"$output")" -eq 2 ]
+}
+
+@test "the real YouTube Playbook takes channel links by handle, id or Studio" {
+  unset PLAYBOOKS_DIR
+  run "$DESTINATION" https://www.youtube.com/@tungit https://www.youtube.com/channel/UCo27JH0nQjvPfJA6VNGo6-A https://studio.youtube.com/channel/UCo27JH0nQjvPfJA6VNGo6-A/
+  [ "$status" -eq 0 ]
+  [ "$(grep -c '"kind":"youtube","playbook":"[^"]*playbooks/youtube.md","confirm":false' <<<"$output")" -eq 3 ]
+  run "$DESTINATION" "https://www.youtube.com/watch?v=abc" https://www.youtube.com/shorts/abc
+  [ "$(grep -c '"kind":null' <<<"$output")" -eq 2 ]
 }

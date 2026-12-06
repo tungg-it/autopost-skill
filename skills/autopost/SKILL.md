@@ -36,6 +36,7 @@ destinations:
     kind: facebook-page
     playbook: facebook-page
     as: null             # Identity from the request or Destination Group; null = the Session's own
+    audience: null       # who may see it ("Chỉ mình tôi", "Only you", "Private"); null = the account's default
 approval:
   status: pending        # pending | approved | waived
   at: null
@@ -70,6 +71,8 @@ Set `status: awaiting-approval` and show one table, then wait:
 | # | Destination | Kind | Identity | Variant | Media |
 |---|---|---|---|---|---|
 | 1 | link | facebook-page | Tùng it | the full text | 2 images; ⚠ media-check warnings, in plain words |
+
+Add the audience after the Identity when it is not the account's default (test mode sets each Playbook's private audience).
 
 Before showing it, run `scripts/publish-plan <post-dir>` (see step 6) and list below the table the Destinations it marks `deferred` (daily limit reached: they wait for another day), the skipped ones, and whether this is a **dry-run**. The user may approve, edit a Variant in words, or drop a Destination (handled as in `autopost-write`, step 4). Any change returns the Post to `awaiting-approval` and you show the table again. On approval, set `approval` (`status: approved`, `at`, the user's `words`) and `status: approved`. Done when `post.yaml` records an approval or waiver of the Variants exactly as shown.
 

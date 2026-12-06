@@ -18,10 +18,10 @@ Explored on the live UI on 2026-12-06 (Brave, Vietnamese UI, page managed from a
 
 ## Recognize
 
-A Facebook name link (`facebook.com/<name>`, `profile.php?id=…`) can be a page or a profile, so `destination` reports `confirm: true`. Open the URL and decide:
+A Facebook name link (`facebook.com/<name>`, `profile.php?id=…`) can be a page or a profile, so `destination` reports `facebook-page|facebook-profile` with `confirm: true`. Open the URL and decide:
 
 - **Page** if any of these is shown: the intro line starts with "Trang ·" / "Page ·"; a banner "Chuyển sang Trang của <name> để bắt đầu quản lý" / "Switch to <name>'s Page to start managing it"; the left column "Quản lý trang" / "Manage Page".
-- **Profile** if it shows "Thêm bạn bè" / "Add friend", "Bạn bè" / "Friends" counts, or it is the user's own profile ("Chỉnh sửa trang cá nhân" / "Edit profile") with no page markers.
+- **Profile** (follow `facebook-profile.md`) if it shows "Thêm bạn bè" / "Add friend", "Bạn bè" / "Friends" counts, or it is the user's own profile ("Chỉnh sửa trang cá nhân" / "Edit profile") with no page markers.
 - A page the user does not manage (no switch banner, no "Quản lý trang", only "Thích"/"Theo dõi"): **not publishable**. Report it before Approval: the Session cannot post as that page.
 
 ## Identity

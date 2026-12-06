@@ -37,11 +37,12 @@ setup() {
   [ "$output" = '{"kind":"tiktok","ok":true,"warnings":[]}' ]
 }
 
-@test "a landscape video on TikTok warns about aspect ratio (exit 1)" {
+@test "a landscape video is fine on TikTok but warns for YouTube Shorts (exit 1)" {
   run "$MEDIA_CHECK" tiktok "$FX/landscape-short.mp4"
+  [ "$status" -eq 0 ]
+  run "$MEDIA_CHECK" youtube-shorts "$FX/landscape-short.mp4"
   [ "$status" -eq 1 ]
-  [[ "$output" == '{"kind":"tiktok","ok":false,"warnings":[{'* ]]
-  [[ "$output" == *'"file":"'"$FX/landscape-short.mp4"'","check":"aspect_ratio","actual":"1280x720 (1.778)","expected":"0.5-0.6","message":"'* ]]
+  [[ "$output" == *'"file":"'"$FX/landscape-short.mp4"'","check":"aspect_ratio","actual":"1280x720 (1.778)"'* ]]
 }
 
 @test "a 200s vertical video is too long for YouTube Shorts" {
@@ -54,7 +55,7 @@ setup() {
 @test "a 1s video is too short for TikTok" {
   run "$MEDIA_CHECK" tiktok "$FX/vertical-1s.mp4"
   [ "$status" -eq 1 ]
-  [[ "$output" == *'"check":"duration","actual":"1s","expected":"3-600s"'* ]]
+  [[ "$output" == *'"check":"duration","actual":"1s","expected":"3-3600s"'* ]]
 }
 
 @test "the same long vertical video is fine for regular YouTube" {
@@ -124,13 +125,13 @@ setup() {
 }
 
 @test "a phone video stored landscape but rotated 90 degrees counts as vertical" {
-  run "$MEDIA_CHECK" tiktok "$FX/rotated-vertical.mp4"
+  run "$MEDIA_CHECK" youtube-shorts "$FX/rotated-vertical.mp4"
   [ "$status" -eq 0 ]
 }
 
 @test "file paths are JSON-escaped" {
   cp "$FX/landscape-short.mp4" "$BATS_TEST_TMPDIR/say \"hi\".mp4"
-  run "$MEDIA_CHECK" tiktok "$BATS_TEST_TMPDIR/say \"hi\".mp4"
+  run "$MEDIA_CHECK" youtube-shorts "$BATS_TEST_TMPDIR/say \"hi\".mp4"
   [ "$status" -eq 1 ]
   [[ "$output" == *'say \"hi\".mp4"'* ]]
 }
