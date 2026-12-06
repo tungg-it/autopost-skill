@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Generic "tool is installed" stub (ffprobe, google-chrome): logs argv.
+echo "$(basename "$0") $*" >> "$STUB_LOG"
+exit 0

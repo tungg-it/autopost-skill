@@ -7,6 +7,8 @@ export AUTOPOST_ROOT
 
 # shellcheck source=lib/common.sh
 . "$AUTOPOST_ROOT/lib/common.sh"
+# shellcheck source=lib/deps.sh
+. "$AUTOPOST_ROOT/lib/deps.sh"
 # shellcheck source=lib/agents.sh
 . "$AUTOPOST_ROOT/lib/agents.sh"
 # shellcheck source=lib/skills.sh
@@ -23,7 +25,9 @@ usage() {
 Usage: ./autopost.sh <command>
 
 Commands:
-  install    Link skills into detected agents, register Playwright MCP,
+  install    Install missing tools (Node.js, ffmpeg, Google Chrome,
+             Playwright MCP) with Homebrew on macOS or apt-get on Linux,
+             link skills into detected agents, register Playwright MCP,
              create the Workspace (default ~/autopost, override with WORKSPACE)
   uninstall  Remove skill links and MCP registrations; keep the Workspace
   doctor     Report what is ready and what is missing (non-zero exit if missing)
@@ -32,6 +36,7 @@ EOF
 
 cmd_install() {
   local found=0 id
+  deps_install || exit 1
   workspace_create
   for id in $(agents_detected); do
     found=1

@@ -37,8 +37,16 @@ doctor_workspace() {
   done
 }
 
+doctor_deps() {
+  local d
+  for d in $DEPS; do
+    doctor_check "$(deps_label "$d")" "$(deps_fix "$d")" deps_present "$d"
+  done
+}
+
 doctor_run() {
   local id found=0
+  doctor_deps
   for id in $(agents_detected); do
     found=1
     doctor_agent "$id"

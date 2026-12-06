@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Stub for sudo: logs argv, then runs the command (dropping -E).
+echo "sudo $*" >> "$STUB_LOG"
+[ "${1:-}" = "-E" ] && shift
+exec "$@"

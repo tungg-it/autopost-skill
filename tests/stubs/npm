@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Stub for npm. Logs argv; global packages are files in $STUB_STATE/npm-global
+# so `npm ls -g PKG` reflects an earlier `npm install -g PKG`.
+echo "npm $*" >> "$STUB_LOG"
+dir="$STUB_STATE/npm-global"
+mkdir -p "$dir"
+sub="${1:-}" pkg=""
+shift
+for a in "$@"; do
+  case "$a" in -*) ;; *) pkg="${a%@latest}" ;; esac
+done
+key="$(printf '%s' "$pkg" | tr '/' '_')"
+case "$sub" in
+  install) : > "$dir/$key" ;;
+  ls) [ -f "$dir/$key" ] || exit 1; echo "$pkg" ;;
+  prefix) echo "$dir" ;;
+esac
+exit 0
