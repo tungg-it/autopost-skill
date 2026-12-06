@@ -2,6 +2,11 @@
 # Platform's login page so the user signs in by hand. The agent never
 # handles credentials; it reuses these Sessions through Playwright MCP.
 
+# Playwright launches the browser with these flags, which change the key used
+# to encrypt cookies. The login window must use the same ones, or the agent
+# cannot read the Sessions signed in here (and the user must sign in again).
+LOGIN_CRYPTO_FLAGS="--use-mock-keychain --password-store=basic"
+
 LOGIN_URLS="https://www.facebook.com/login https://www.tiktok.com/login https://accounts.google.com/ServiceLogin?continue=https://studio.youtube.com"
 
 login_open() {
@@ -17,12 +22,12 @@ login_open() {
   # shellcheck disable=SC2086 # LOGIN_URLS is a space-separated list
   if [ "$(deps_os)" = macos ]; then
     open -na "$(browser_mac_app)" --args \
-      "--user-data-dir=$profile" $LOGIN_URLS
+      "--user-data-dir=$profile" $LOGIN_CRYPTO_FLAGS $LOGIN_URLS
   else
     # Detach: the browser keeps running after this command returns.
-    nohup "$(browser_linux_cmd)" "--user-data-dir=$profile" $LOGIN_URLS >/dev/null 2>&1 &
+    nohup "$(browser_linux_cmd)" "--user-data-dir=$profile" $LOGIN_CRYPTO_FLAGS $LOGIN_URLS >/dev/null 2>&1 &
   fi
   say "Sign in to Facebook, TikTok and YouTube in that window."
-  say "When done, close that $(browser_label) window: the agent cannot open"
-  say "the Browser Profile while another browser window is using it."
+  say "When done, Quit $(browser_label) (Cmd+Q on macOS; closing the window is"
+  say "not enough): the agent cannot open the Browser Profile while it runs."
 }

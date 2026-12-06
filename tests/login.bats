@@ -16,6 +16,15 @@ load test_helper
   output="$calls" output_has "https://accounts.google.com/ServiceLogin?continue=https://studio.youtube.com"
 }
 
+@test "login encrypts cookies the way Playwright MCP does, so the agent can read the Sessions" {
+  use_stub open
+  run "$AUTOPOST" login
+  [ "$status" -eq 0 ]
+  calls="$(stub_calls open)"
+  output="$calls" output_has "--use-mock-keychain"
+  output="$calls" output_has "--password-store=basic"
+}
+
 @test "login on Linux starts google-chrome with the Browser Profile" {
   export AUTOPOST_UNAME=Linux
   run "$AUTOPOST" login
@@ -28,6 +37,7 @@ load test_helper
   calls="$(stub_calls google-chrome)"
   output="$calls" output_has "--user-data-dir=$HOME/autopost/.browser-profile"
   output="$calls" output_has "https://www.facebook.com/login"
+  output="$calls" output_has "--password-store=basic"
 }
 
 @test "login respects a custom WORKSPACE and creates the Browser Profile folder" {
@@ -39,11 +49,11 @@ load test_helper
   output="$(stub_calls open)" output_has "--user-data-dir=$TEST_ROOT/ws/.browser-profile"
 }
 
-@test "login tells the user to close that Chrome window before the agent posts" {
+@test "login tells the user to quit the browser before the agent posts" {
   use_stub open
   run "$AUTOPOST" login
   [ "$status" -eq 0 ]
-  output_has "close"
+  output_has "Quit"
 }
 
 @test "login fails clearly when Google Chrome is missing" {

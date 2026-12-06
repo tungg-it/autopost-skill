@@ -15,11 +15,15 @@ Check the user's **Sessions** in the Autopost **Browser Profile** and help them 
 
 ## If the browser does not start
 
-The Browser Profile can be used by one browser window at a time. If the `autopost-browser` tools fail to launch (profile in use / lock error), tell the user to close the browser window opened by `./autopost.sh login`, then retry once.
+The Browser Profile can be used by one browser window at a time. If the `autopost-browser` tools fail to launch (profile in use / lock error), tell the user to quit the browser opened by `./autopost.sh login` (Cmd+Q on macOS; closing its window leaves it running), then retry once.
+
+## Sessions live only in the Browser Profile
+
+Signing in in the user's everyday browser, or in any other profile, does not sign in the Browser Profile. If the user says they already signed in elsewhere, explain this and have them sign in once more in the agent's window or with `./autopost.sh login`. After that the Session persists across runs.
 
 ## Check each Platform
 
-For each Platform (all three unless the user named some), navigate to its probe page, wait for the page to settle, then read the final URL and a page snapshot.
+For each Platform (all three unless the user named some), navigate to its probe page, wait about 4 seconds for the page to settle (TikTok redirects to its login page only after client-side loading), then read the final URL and a page snapshot.
 
 | Platform | Probe page | Signed in when | Signed out when |
 |---|---|---|---|
@@ -51,7 +55,7 @@ For each Platform that is not **valid**:
 2. Tell the user to sign in in that window themselves and tell you when done.
 3. When they say done, re-run the check for that Platform and update the table.
 
-Alternatively, the user can sign in without any agent: `./autopost.sh login`, then close that browser window before asking the agent to post.
+Alternatively, the user can sign in without any agent: `./autopost.sh login`, then quit that browser before asking the agent to post.
 
 ## When another skill sends you here
 
