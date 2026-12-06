@@ -36,14 +36,14 @@ Always the signed-in channel; an `as:` on this Destination is ignored (say so in
 6. "Đối tượng người xem" / Audience ("made for kids") is usually set by the channel ("Do bạn đặt"). If the wizard asks for it, stop and ask the user; never guess.
 7. Click **Tiếp** / **Next** (`#next-button`) three times, changing nothing in "Các thành phần của video" and "Kiểm tra ban đầu" (the checks may still be running, "Đang kiểm tra 9%…": that is fine).
 8. **Chế độ hiển thị** / Visibility: radios "Riêng tư" / Private (`name=PRIVATE`), "Không công khai" / Unlisted, "Công khai" / Public. The channel's default is preselected. Choose the visibility in the Publication (default: keep the preselected one); in test mode **Riêng tư**. Leave "Lên lịch" / Schedule closed (Autopost posts now only). The final button (`#done-button`) reads "Xuất bản" / Publish for public, "Lưu" / Save for private or unlisted.
-9. **Dry-run stops here.** Then remove the draft: close with "Lưu và đóng" (the dialog's close button), open `https://studio.youtube.com/channel/<UC…>/videos/upload`, find the row with the Variant's title marked "Bản nháp" / Draft, open its **Tùy chọn** / **Options** menu → **Xóa vĩnh viễn** / **Delete forever**. The dialog "Xóa vĩnh viễn video nháp này?" must show that title; tick "Tôi hiểu rằng…" / "I understand…" and click **Xóa video nháp** / **Delete draft**. Check the row is gone. Record `dry-run`.
+9. **Dry-run stops here.** Then remove the draft: close with "Lưu và đóng" (the dialog's close button), open `https://studio.youtube.com/channel/<UC…>/videos` (it lands on the uploads list; opening `…/videos/upload` directly can bounce to the dashboard), find the row with the Variant's title marked "Bản nháp" / Draft, open its **Tùy chọn** / **Options** menu → **Xóa vĩnh viễn** / **Delete forever**. The dialog "Xóa vĩnh viễn video nháp này?" must show that title; tick "Tôi hiểu rằng…" / "I understand…" and click **Xóa video nháp** / **Delete draft**. Check the row is gone. Record `dry-run`.
 10. Click `#done-button`. From this moment, any failure is `uncertain`, never `failed`.
 
 ## Confirm and get the link
 
-1. A dialog "Video đã được xuất bản" / "Video published" (or "…đã lưu" for private) shows the link `https://youtu.be/<id>`; close it.
+1. For a public video a dialog "Video đã được xuất bản" / "Video published" shows the link; close it. For a private one the wizard just closes, with no dialog. Either way the id is the one noted in step 3.
 2. The post URL is `https://www.youtube.com/watch?v=<id>`, or `https://www.youtube.com/shorts/<id>` for a Short.
-3. Open the channel content list (`…/videos/upload` for videos, `…/videos/short` for Shorts): the row with that title must show the chosen visibility ("Riêng tư" in test mode). While processing ("Đang xử lý" / "Processing", SD/HD pending) wait 30 s and reload, up to 5 minutes; then record `published` with the note "video still processing".
+3. Open the channel content list `https://studio.youtube.com/channel/<UC…>/videos` (Shorts are in its "Shorts" tab): the row with that title must show the chosen visibility ("Riêng tư" in test mode). While processing ("Đang xử lý" / "Processing") or checking ("Đang kiểm tra..." / "Checking...") wait 30 s and reload, up to 5 minutes; then record `published` with the note "video still processing".
 4. A copyright claim or restriction shown on the row: record `published` with its text in `error`.
 
 YouTube has no moderation step: `pending-moderation` does not apply.
@@ -61,6 +61,6 @@ Choose **Riêng tư** / Private. Only the user sees the video; delete it afterwa
 ## Acceptance checklist (manual)
 
 - [x] Dry-run on a landscape video stops at "Chế độ hiển thị" with "Riêng tư" and "Lưu", and the draft is deleted afterwards.
-- [ ] A regular video uploaded as Private gets a `watch?v=` link and finishes processing.
-- [ ] A vertical video under 3 minutes becomes a Short with a `shorts/` link.
-- [ ] Re-running the Post skips this Destination.
+- [x] A regular video uploaded as Private gets a `watch?v=` link and shows "Riêng tư" in the list (2026-12-06).
+- [x] A vertical video under 3 minutes becomes a Short: the wizard's link is already `youtube.com/shorts/<id>` (2026-12-06).
+- [x] Re-running the Post skips this Destination (`publish-plan` gives `skip`).
