@@ -23,14 +23,13 @@ Create `posts/<YYYY-MM-DD>-<slug>/` in the Workspace (slug: 3–6 lowercase ASCI
 | File | Content |
 |---|---|
 | `source.md` | The user's original text, verbatim, and the absolute paths of any media |
-| `post.yaml` | `status`, `created`, `destinations`, `approval`, `dry_run` (format below) |
+| `post.yaml` | `status`, `created`, `destinations`, `approval` (format below) |
 | `variants/<platform>.md` | Exactly the text to publish on that Platform (`facebook.md`, `tiktok.md`, `youtube.md`) |
 | `publications.jsonl` | One JSON line appended per Publication attempt (format below) |
 
 ```yaml
 status: draft            # draft → awaiting-approval → approved → publishing → done | partial
 created: 2026-12-06T14:30:00+07:00
-dry_run: false
 destinations:
   - url: https://www.facebook.com/tungit.io.vn
     platform: facebook
@@ -47,7 +46,9 @@ Done when the folder exists with `source.md` and `post.yaml` (`status: draft`).
 
 ## 2. Resolve the Destinations
 
-Run `scripts/destination <url>...` on every Destination URL (a named Destination Group expands to its URLs from `destination-groups.yaml`, with their `as:`). It prints one JSON line per URL with `platform`, `kind` and `playbook`.
+A Destination Group named by the user expands with `scripts/destination-group <name>`: one JSON line per Destination with its `url` and `as`. An `as:` the user gives in chat overrides the group's.
+
+Run `scripts/destination <url>...` on every Destination URL. It prints one JSON line per URL with `platform`, `kind` and `playbook`.
 
 - `kind: null`: not a recognised Destination.
 - `playbook: null`: no Playbook for that kind yet.
@@ -67,28 +68,34 @@ Set `status: awaiting-approval` and show one table, then wait:
 |---|---|---|---|---|
 | 1 | link | facebook-page | Tùng it | the full text |
 
-Below it, list skipped Destinations and say whether this is a **dry-run**. The user may approve, edit a Variant in words, or drop a Destination. Any change returns the Post to `awaiting-approval` and you show the table again. On approval, set `approval` (`status: approved`, `at`, the user's `words`) and `status: approved`. Done when `post.yaml` records an approval or waiver of the Variants exactly as shown.
+Before showing it, run `scripts/publish-plan <post-dir>` (see step 5) and list below the table the Destinations it marks `deferred` (daily limit reached: they wait for another day), the skipped ones, and whether this is a **dry-run**. The user may approve, edit a Variant in words, or drop a Destination. Any change returns the Post to `awaiting-approval` and you show the table again. On approval, set `approval` (`status: approved`, `at`, the user's `words`) and `status: approved`. Done when `post.yaml` records an approval or waiver of the Variants exactly as shown.
 
 ## 5. Publish
 
-Set `status: publishing`. For each Destination in order:
+Set `status: publishing`. Run `scripts/publish-plan <post-dir>`: one JSON line per Destination with an `action`. It reads the Publication log of every Post, so a re-run publishes only what is not done yet and daily limits hold across Posts. Then go through the Destinations **one at a time**, in order:
 
-1. Skip it when its latest line in `publications.jsonl` is `published` or `pending-moderation`. When it is `uncertain`, first check on the Destination (the Playbook's "Confirm" section) whether the post is already there.
-2. Follow its Playbook from top to bottom, with the Variant of its Platform. In a dry-run, stop where the Playbook says.
-3. Append its Publication line.
-4. When the Playbook says to hand over (expired Session, captcha, checkpoint), pause and say exactly what the user must do; use `autopost-login` for an expired Session. Resume this Destination when they say it is done.
+| action | Do |
+|---|---|
+| `skip` | Nothing: already `published` or `pending-moderation`. |
+| `verify` | The last attempt is `uncertain`. Check on the Destination (the Playbook's "Confirm" section) whether the post is there: if so, log `published` with its link; if not, publish. |
+| `publish` | Publish. |
+| `deferred` | Log `deferred` with the plan's `reason`; do not open the Destination. |
+
+To publish: follow the Playbook from top to bottom with the Variant of its Platform (in a dry-run, stop where the Playbook says), then append its Publication line. When the Playbook says to hand over (expired Session, captcha, checkpoint), pause and say exactly what the user must do; use `autopost-login` for an expired Session. Resume this Destination when they say it is done.
+
+**Pacing.** Before each Publication after the first on the same Destination kind, wait `scripts/pacing-pause <kind>` seconds (for example `sleep` in a shell); tell the user how long. Dry-runs need no pause.
 
 ```json
 {"at":"2026-12-06T14:35:10+07:00","destination":"https://www.facebook.com/tungit.io.vn","kind":"facebook-page","identity":"Tùng it","variant":"variants/facebook.md","status":"published","post_url":"https://www.facebook.com/…","error":null}
 ```
 
-`status` is one of `published`, `pending-moderation`, `failed`, `uncertain`, `deferred`, `dry-run`. Put a plain-language reason in `error` for anything other than `published` / `dry-run`.
+`status` is one of `published`, `pending-moderation`, `failed`, `uncertain`, `deferred`, `dry-run`. Put the reason in `error` for anything other than `published` / `dry-run`, in plain words the user can act on ("Facebook asked to confirm your identity", "the group needs admin approval"), never a raw selector or stack trace.
 
-Then set the Post's `status`: `done` when every Destination is `published` or `pending-moderation`, else `partial`. A dry-run leaves it `approved` and sets `dry_run: true` only for that run's lines.
+Then set the Post's `status`: `done` when every Destination is `published` or `pending-moderation`, else `partial`. A dry-run publishes nothing, so it may run before Approval; it leaves the Post's `status` as it was.
 
 ## 6. Report
 
-Show one table: Destination, status, post link (or reason). For `partial`, say that running the Post again publishes only the Destinations not yet done.
+Show one table: Destination, status, post link (or reason). For `partial`, say that running the Post again publishes only the Destinations not yet done, and when `deferred` ones can go (tomorrow, under the daily limit).
 
 ## When a Playbook is out of date
 

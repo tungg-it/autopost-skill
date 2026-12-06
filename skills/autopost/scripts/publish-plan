@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# publish-plan: decide, for each Destination of a Post, what this run does.
+#
+# Usage: publish-plan [--date YYYY-MM-DD] <post-dir>
+#
+# Prints one JSON line per Destination of <post-dir>/post.yaml, in order:
+#   {"url":"…","kind":"facebook-group","last":"failed","action":"publish","reason":null}
+# last    the status of its latest line in publications.jsonl (null if none)
+# action  skip      last is published or pending-moderation
+#         verify    last is uncertain: check on the page before any retry
+#         publish   anything else
+#         deferred  would exceed pacing.<kind>.daily_limit for the day
+# The daily count covers every Post in the Workspace: Publications dated that
+# day (local date in "at") with status published, pending-moderation or
+# uncertain, plus the ones this plan already schedules. A kind with no
+# daily_limit is never deferred.
+# Exit: 0, or 2 on a usage error.
+set -euo pipefail
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/workspace.sh"
+
+day="$(date +%Y-%m-%d)"
+if [ "${1:-}" = --date ]; then day="$2"; shift 2; fi
+[ $# -eq 1 ] && [ -f "$1/post.yaml" ] || { echo "usage: publish-plan [--date YYYY-MM-DD] <post-dir with post.yaml>" >&2; exit 2; }
+post="$1"
+
+# Destinations: "url kind" per line, from the destinations: list.
+dests="$(awk '
+  /^destinations:/ { on = 1; next }
+  /^[^[:space:]]/ { on = 0 }
+  on && /^[[:space:]]*-[[:space:]]*url:/ { if (url != "") print url, kind; sub(/^[[:space:]]*-[[:space:]]*url:[[:space:]]*/, ""); url = $0; kind = "" }
+  on && /^[[:space:]]+kind:/ { sub(/^[[:space:]]+kind:[[:space:]]*/, ""); kind = $0 }
+  END { if (url != "") print url, kind }
+' "$post/post.yaml")"
+
+# today_count <kind>: counted Publications of that kind on $day, all Posts.
+today_count() {
+  cat "$(ws_dir)"/posts/*/publications.jsonl 2>/dev/null |
+    grep -F "\"at\":\"$day" | grep -F "\"kind\":\"$1\"" |
+    grep -cE '"status":"(published|pending-moderation|uncertain)"' || true
+}
+
+scheduled=""   # kinds scheduled by this plan, one per line
+while read -r url kind; do
+  [ -n "$url" ] || continue
+  last=""
+  if [ -f "$post/publications.jsonl" ]; then
+    l="$(grep -F "\"destination\":\"$url\"" "$post/publications.jsonl" | tail -n 1 || true)"
+    [ -n "$l" ] && last="$(json_field status "$l")"
+  fi
+  reason=""
+  case "$last" in
+    published | pending-moderation) action=skip ;;
+    uncertain) action=verify ;;
+    *) action=publish ;;
+  esac
+  if [ "$action" != skip ]; then
+    limit="$(ws_pacing "$kind" daily_limit)"
+    if [ -n "$limit" ]; then
+      n=$(( $(today_count "$kind") + $(printf '%s' "$scheduled" | grep -cx "$kind" || true) ))
+      if [ "$n" -ge "$limit" ]; then
+        action=deferred
+        reason="daily limit $limit for $kind reached ($n today)"
+      fi
+    fi
+    [ "$action" = deferred ] || scheduled="$scheduled$kind"$'\n'
+  fi
+  printf '{"url":%s,"kind":%s,"last":%s,"action":"%s","reason":%s}\n' \
+    "$(json_str "$url")" "$(json_str "$kind")" "$(json_str "$last")" "$action" "$(json_str "$reason")"
+done <<<"$dests"

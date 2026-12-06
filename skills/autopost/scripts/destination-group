@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# destination-group: list the Destinations of a Destination Group.
+#
+# Usage: destination-group <name>
+#
+# Reads destination-groups.yaml in the Workspace ($WORKSPACE, else ~/autopost)
+# and prints one JSON line per Destination, in order:
+#   {"url":"https://www.facebook.com/groups/1","as":"Moon Shop"}
+# "as" is null when the Destination has none.
+# Exit: 0 found, 1 no such group (the existing names go to stderr), 2 usage.
+set -euo pipefail
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/workspace.sh"
+
+[ $# -eq 1 ] || { echo "usage: destination-group <name>" >&2; exit 2; }
+file="$(ws_dir)/destination-groups.yaml"
+[ -f "$file" ] || { echo "destination-group: $file not found" >&2; exit 2; }
+
+clean() { sed -E 's/[[:space:]]+#.*$//; s/^[[:space:]]+//; s/[[:space:]]+$//; s/^"(.*)"$/\1/; s/^'"'"'(.*)'"'"'$/\1/'; }
+
+found=0 url="" as=""
+flush() {
+  [ -n "$url" ] && printf '{"url":%s,"as":%s}\n' "$(json_str "$url")" "$(json_str "$as")"
+  url="" as=""
+}
+in_group=0
+while IFS= read -r line || [ -n "$line" ]; do
+  [[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
+  if [[ "$line" =~ ^[^[:space:]#][^:]*:[[:space:]]*$ ]]; then
+    [ "$in_group" -eq 1 ] && flush
+    name="${line%%:*}"
+    in_group=0
+    [ "$name" = "$1" ] && { in_group=1; found=1; }
+    continue
+  fi
+  [ "$in_group" -eq 1 ] || continue
+  if [[ "$line" =~ ^[[:space:]]*-[[:space:]]*url:(.*)$ ]]; then
+    flush
+    url="$(printf '%s' "${BASH_REMATCH[1]}" | clean)"
+  elif [[ "$line" =~ ^[[:space:]]+as:(.*)$ ]]; then
+    as="$(printf '%s' "${BASH_REMATCH[1]}" | clean)"
+    [ "$as" = null ] && as=""
+  fi
+done < "$file"
+[ "$in_group" -eq 1 ] && flush
+
+if [ "$found" -eq 0 ]; then
+  echo "destination-group: no group '$1'. Groups: $(grep -E '^[^[:space:]#][^:]*:[[:space:]]*$' "$file" | sed 's/:.*//' | tr '\n' ' ')" >&2
+  exit 1
+fi
