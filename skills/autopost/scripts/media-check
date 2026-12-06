@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+# media-check: warn when media files break a Destination kind's limits.
+# Read-only: only ffprobe reads the files; nothing is ever written or converted.
+#
+# Usage: media-check <destination-kind> <file>...
+#        media-check --list-kinds
+# Exit: 0 no warnings, 1 warnings, 2 usage/environment error.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+LIMITS_DIR="${MEDIA_LIMITS_DIR:-$SCRIPT_DIR/media-limits}"
+
+usage() {
+  cat >&2 <<EOF
+usage: media-check <destination-kind> <file>...
+       media-check --list-kinds
+EOF
+}
+
+die() { # die <message>: usage/environment error, exit 2
+  printf 'media-check: %s\n' "$1" >&2
+  exit 2
+}
+
+list_kinds() {
+  local f
+  for f in "$LIMITS_DIR"/*.conf; do
+    [ -e "$f" ] || continue
+    f="${f##*/}"
+    printf '%s\n' "${f%.conf}"
+  done
+}
+
+[ $# -ge 1 ] || { usage; exit 2; }
+case "$1" in
+  -h|--help) usage; exit 0 ;;
+  --list-kinds) list_kinds; exit 0 ;;
+esac
+
+KIND="$1"; shift
+case "$KIND" in
+  *[!a-z0-9-]*|'') die "unknown destination kind: $KIND (see --list-kinds)" ;;
+esac
+LIMITS_FILE="$LIMITS_DIR/$KIND.conf"
+[ -f "$LIMITS_FILE" ] || die "unknown destination kind: $KIND (see --list-kinds)"
+
+# --- limits ---------------------------------------------------------------
+# Each <kind>.conf holds `key=value` lines; blank lines and `#` comments are ignored.
+# Known keys become LIMIT_<key>; a missing key means "no limit".
+LIMIT_KEYS="video_formats image_formats min_aspect max_aspect min_duration max_duration min_short_side"
+for k in $LIMIT_KEYS; do printf -v "LIMIT_$k" '%s' ''; done
+while IFS= read -r line || [ -n "$line" ]; do
+  line="${line%%#*}"
+  case "$line" in *=*) ;; *) continue ;; esac
+  key="$(printf '%s' "${line%%=*}" | tr -d '[:space:]')"
+  value="$(printf '%s' "${line#*=}" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+  case " $LIMIT_KEYS " in
+    *" $key "*) printf -v "LIMIT_$key" '%s' "$value" ;;
+    *) die "$LIMITS_FILE: unknown key: $key" ;;
+  esac
+done < "$LIMITS_FILE"
+
+# --- output ---------------------------------------------------------------
+json_str() { # json_str <text>: print text as a JSON string literal
+  local s="$1"
+  s="${s//\\/\\\\}"
+  s="${s//\"/\\\"}"
+  s="${s//	/\\t}"
+  s="${s//$'\n'/\\n}"
+  s="${s//$'\r'/\\r}"
+  printf '"%s"' "$s"
+}
+
+WARNINGS=""
+warn() { # warn <file> <check> <actual> <expected> <message>
+  local w
+  w="{\"file\":$(json_str "$1"),\"check\":$(json_str "$2"),\"actual\":$(json_str "$3"),\"expected\":$(json_str "$4"),\"message\":$(json_str "$5")}"
+  if [ -n "$WARNINGS" ]; then WARNINGS="$WARNINGS,$w"; else WARNINGS="$w"; fi
+}
+
+# float comparison helpers (bash has no floats)
+lt() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a + 0 < b + 0) }'; }
+gt() { lt "$2" "$1"; }
+
+# --- probing --------------------------------------------------------------
+command -v ffprobe >/dev/null 2>&1 || die "ffprobe not found (install ffmpeg)"
+
+check_file() {
+  local file="$1" probe width="" height="" rotation=0 format="" duration="" k v
+  probe="$(ffprobe -v error -select_streams v:0 \
+    -show_entries stream=width,height:stream_tags=rotate:stream_side_data=rotation:format=format_name,duration \
+    -of default=noprint_wrappers=1 -- "$file" 2>/dev/null)" || probe=""
+  while IFS='=' read -r k v; do
+    case "$k" in
+      width) width="$v" ;;
+      height) height="$v" ;;
+      TAG:rotate|rotation) rotation="${v#-}" ;;
+      format_name) format="$v" ;;
+      duration) [ "$v" = "N/A" ] || duration="$v" ;;
+    esac
+  done <<< "$probe"
+
+  local type=video
+  case "$format" in image2|*_pipe|gif|webp) type=image ;; esac
+
+  local ext="" allowed
+  case "${file##*/}" in *.*) ext="$(printf '%s' "${file##*.}" | tr '[:upper:]' '[:lower:]')" ;; esac
+  if [ "$type" = video ]; then allowed="$LIMIT_video_formats"; else allowed="$LIMIT_image_formats"; fi
+  if [ -n "$allowed" ]; then
+    case " $allowed " in
+      *" $ext "*) ;;
+      *) warn "$file" format "${ext:-none}" "$allowed" \
+           "$KIND does not accept .${ext:-<no extension>} ${type}s; accepted: $allowed" ;;
+    esac
+  fi
+
+  if [ -n "$LIMIT_min_short_side" ] && [ -n "$width" ] && [ -n "$height" ]; then
+    local short="$width"
+    [ "$height" -lt "$short" ] && short="$height"
+    if [ "$short" -lt "$LIMIT_min_short_side" ]; then
+      warn "$file" resolution "${width}x${height}" "short side >= ${LIMIT_min_short_side}px" \
+        "$type is ${width}x${height}; $KIND needs at least ${LIMIT_min_short_side}px on the short side"
+    fi
+  fi
+
+  if [ "$type" = video ] && [ -n "$duration" ]; then
+    local secs
+    secs="$(awk -v d="$duration" 'BEGIN { printf "%g", d }')"
+    if { [ -n "$LIMIT_min_duration" ] && lt "$duration" "$LIMIT_min_duration"; } ||
+       { [ -n "$LIMIT_max_duration" ] && gt "$duration" "$LIMIT_max_duration"; }; then
+      warn "$file" duration "${secs}s" "${LIMIT_min_duration:-0}-${LIMIT_max_duration:-any}s" \
+        "video is ${secs}s long; $KIND accepts ${LIMIT_min_duration:-0}-${LIMIT_max_duration:-any}s"
+    fi
+  fi
+  case "$rotation" in 90|270) local t="$width"; width="$height"; height="$t" ;; esac
+
+  if [ -n "$width" ] && [ -n "$height" ]; then
+    local aspect
+    aspect="$(awk -v w="$width" -v h="$height" 'BEGIN { printf "%.3f", w / h }')"
+    if { [ -n "$LIMIT_min_aspect" ] && lt "$aspect" "$LIMIT_min_aspect"; } ||
+       { [ -n "$LIMIT_max_aspect" ] && gt "$aspect" "$LIMIT_max_aspect"; }; then
+      warn "$file" aspect_ratio "${width}x${height} ($aspect)" "${LIMIT_min_aspect:-0}-${LIMIT_max_aspect:-any}" \
+        "aspect ratio (width/height) $aspect is outside ${LIMIT_min_aspect:-0}-${LIMIT_max_aspect:-any} for $KIND"
+    fi
+  fi
+}
+
+for f in "$@"; do
+  check_file "$f"
+done
+
+if [ -n "$WARNINGS" ]; then
+  printf '{"kind":%s,"ok":false,"warnings":[%s]}\n' "$(json_str "$KIND")" "$WARNINGS"
+  exit 1
+fi
+printf '{"kind":%s,"ok":true,"warnings":[]}\n' "$(json_str "$KIND")"
