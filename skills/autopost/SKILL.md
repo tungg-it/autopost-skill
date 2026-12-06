@@ -86,7 +86,7 @@ Set `status: publishing`. Run `scripts/publish-plan <post-dir>`: one JSON line p
 
 To publish: follow the Playbook from top to bottom with the Variant of its Platform (in a dry-run, stop where the Playbook says), then append its Publication line. When the Playbook says to hand over (expired Session, captcha, checkpoint), pause and say exactly what the user must do; use `autopost-login` for an expired Session. Resume this Destination when they say it is done.
 
-**Pacing.** Before each Publication after the first on the same Destination kind, wait `scripts/pacing-pause <kind>` seconds (for example `sleep` in a shell); tell the user how long. Dry-runs need no pause.
+**Pacing.** Before each Publication after the first on the same Destination kind, wait `scripts/pacing-pause <kind>` seconds, and tell the user how long first. Wait with whatever your agent allows: a shell `sleep` (in the background if foreground sleeps are blocked), or the browser's wait tool in steps. Dry-runs need no pause.
 
 ```json
 {"at":"2026-12-06T14:35:10+07:00","destination":"https://www.facebook.com/tungit.io.vn","kind":"facebook-page","identity":"Tùng it","variant":"variants/facebook.md","status":"published","post_url":"https://www.facebook.com/…","error":null}

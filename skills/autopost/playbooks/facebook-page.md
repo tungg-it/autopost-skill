@@ -59,6 +59,13 @@ The switch lasts after this Publication (Facebook keeps acting as the page). Do 
 4. Open the post URL once: its title starts with "<page name> - <first words of the Variant>". That confirms the link.
 5. If the post is not in the feed after a reload, wait 10 s and reload once more; if still absent, record `uncertain` with what you saw.
 
+**A Reel (video Post)** does not show in the "Bài viết" feed right away; confirm it in the page's Reels tab instead:
+
+1. After **Đăng**, a toast "Đã chia sẻ bài viết của bạn với EVERYONE" / "…shared with everyone" may show; the dialog closes.
+2. Open `https://www.facebook.com/<page>/reels/`. Each Reel is a link `https://www.facebook.com/reel/<id>`. Open the newest ones (`https://www.facebook.com/reel/<id>` directly; the tab may switch its URL on its own while autoplaying) until one shows the Variant text.
+3. **Processing done** when that Reel page has a `<video>` with `readyState` 4 and a `duration` equal to the uploaded file's (within a second). A "đang xử lý" / "processing" notice, or no playable video, means not yet: wait 30 s and reload, up to 5 minutes; then record `published` with the note "video still processing" in `error`.
+4. The post URL is `https://www.facebook.com/reel/<id>`.
+
 Pages have no admin approval: `pending-moderation` does not apply.
 
 ## Stop and hand over
@@ -73,7 +80,7 @@ There is no private audience for page posts. Test on a page the user names as th
 
 ## Acceptance checklist (manual)
 
-Verified 2026-12-06 on the "Tùng it" test page: dry-run, kept-draft replacement, and a text post with its link.
+Verified 2026-12-06 on the "Tùng it" test page: dry-run, kept-draft replacement, a text post, a two-photo post and a vertical-video Reel, each with its link.
 
 - [ ] Dry-run on the test page stops at "Cài đặt bài viết" with "Đăng" visible and leaves no draft.
 - [ ] A text post appears on the test page as the page, and its link opens the post.
