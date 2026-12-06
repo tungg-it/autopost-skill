@@ -45,7 +45,7 @@ assert_skills_linked() {
   rm "$STUB_STATE/codex-mcp/autopost-browser"
   run "$AUTOPOST" doctor
   [ "$status" -eq 1 ]
-  output_has "MISSING Codex MCP autopost-browser (fix: ./autopost.sh install)"
+  output_has "MISSING Codex MCP autopost-browser (Google Chrome) (fix: ./autopost.sh install)"
 }
 
 @test "only Codex: uninstall removes links and MCP the Codex way" {

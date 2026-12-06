@@ -11,11 +11,11 @@ Check the user's **Sessions** in the Autopost **Browser Profile** and help them 
 
 - **Never type, ask for, store or repeat credentials** (email, phone, password, 2FA codes). Signing in is always done by the user's own hands in the visible browser window.
 - Never solve or bypass a captcha, checkpoint or identity check. Hand it to the user.
-- Use only the browser tools of the `autopost-browser` MCP server. It drives real Google Chrome on the Browser Profile; do not open another browser.
+- Use only the browser tools of the `autopost-browser` MCP server. It drives the browser chosen at install (Google Chrome or Brave) on the Browser Profile; do not open another browser.
 
 ## If the browser does not start
 
-The Browser Profile can be used by one Chrome at a time. If the `autopost-browser` tools fail to launch (profile in use / lock error), tell the user to close the Chrome window opened by `./autopost.sh login`, then retry once.
+The Browser Profile can be used by one browser window at a time. If the `autopost-browser` tools fail to launch (profile in use / lock error), tell the user to close the browser window opened by `./autopost.sh login`, then retry once.
 
 ## Check each Platform
 
@@ -51,7 +51,7 @@ For each Platform that is not **valid**:
 2. Tell the user to sign in in that window themselves and tell you when done.
 3. When they say done, re-run the check for that Platform and update the table.
 
-Alternatively, the user can sign in without any agent: `./autopost.sh login`, then close that Chrome window before asking the agent to post.
+Alternatively, the user can sign in without any agent: `./autopost.sh login`, then close that browser window before asking the agent to post.
 
 ## When another skill sends you here
 

@@ -2,7 +2,7 @@
 #
 #   node        Node.js >= 20 (Playwright MCP's minimum; runs npx)
 #   ffprobe     ffprobe from ffmpeg (media checks)
-#   chrome      Google Chrome (real codecs; Playwright MCP --browser chrome)
+#   browser     Google Chrome or Brave (see browser.sh; real codecs)
 #   playwright  Playwright MCP (@playwright/mcp, installed globally with npm)
 #
 # macOS installs with Homebrew, Linux (Ubuntu/Debian, WSL) with apt-get.
@@ -10,7 +10,8 @@
 # AUTOPOST_UNAME overrides `uname -s`; AUTOPOST_MAC_APPS overrides
 # /Applications (both for tests).
 
-DEPS="node ffprobe chrome playwright"
+DEPS="node ffprobe browser playwright"
+DEPS_BRAVE_INSTALLER_URL="https://dl.brave.com/install.sh"
 DEPS_NODE_MAJOR=20
 DEPS_NODESOURCE_URL="https://deb.nodesource.com/setup_22.x"
 DEPS_CHROME_DEB="google-chrome-stable_current_amd64.deb"
@@ -33,7 +34,7 @@ deps_label() {
   case "$1" in
     node) echo "Node.js >= $DEPS_NODE_MAJOR" ;;
     ffprobe) echo "ffprobe (ffmpeg)" ;;
-    chrome) echo "Google Chrome" ;;
+    browser) browser_label ;;
     playwright) echo "Playwright MCP" ;;
   esac
 }
@@ -51,14 +52,7 @@ deps_present() {
       [ "$v" -ge "$DEPS_NODE_MAJOR" ]
       ;;
     ffprobe) command -v ffprobe >/dev/null 2>&1 ;;
-    chrome)
-      if [ "$(deps_os)" = macos ]; then
-        [ -d "${AUTOPOST_MAC_APPS:-/Applications}/Google Chrome.app" ]
-      else
-        command -v google-chrome >/dev/null 2>&1 ||
-          command -v google-chrome-stable >/dev/null 2>&1
-      fi
-      ;;
+    browser) browser_present ;;
     playwright)
       command -v npm >/dev/null 2>&1 &&
         npm ls -g --depth=0 "$DEPS_PLAYWRIGHT_PKG" >/dev/null 2>&1
@@ -74,7 +68,12 @@ deps_fix() {
     *:playwright) echo "npm install -g $DEPS_PLAYWRIGHT_PKG@latest" ;;
     macos:node) echo "brew install node" ;;
     macos:ffprobe) echo "brew install ffmpeg" ;;
-    macos:chrome) echo "brew install --cask google-chrome" ;;
+    macos:browser)
+      case "$(browser_name)" in
+        brave) echo "brew install --cask brave-browser" ;;
+        *) echo "brew install --cask google-chrome" ;;
+      esac
+      ;;
     linux:ffprobe) echo "sudo apt-get install -y ffmpeg" ;;
     linux:*) echo "./autopost.sh install" ;;
     *) echo "install it manually; $os is not supported" ;;
@@ -134,7 +133,12 @@ deps_install_one() {
   case "$os:$1" in
     macos:node) brew install node ;;
     macos:ffprobe) brew install ffmpeg ;;
-    macos:chrome) brew install --cask google-chrome ;;
+    macos:browser)
+      case "$(browser_name)" in
+        brave) brew install --cask brave-browser ;;
+        *) brew install --cask google-chrome ;;
+      esac
+      ;;
     linux:node)
       tmp="$(mktemp -d)"
       deps_download "$DEPS_NODESOURCE_URL" "$tmp/nodesource-setup.sh" &&
@@ -145,8 +149,15 @@ deps_install_one() {
       return "$rc"
       ;;
     linux:ffprobe) as_root apt-get install -y ffmpeg ;;
-    linux:chrome)
+    linux:browser)
       tmp="$(mktemp -d)"
+      if [ "$(browser_name)" = brave ]; then
+        deps_download "$DEPS_BRAVE_INSTALLER_URL" "$tmp/brave-install.sh" &&
+          sh "$tmp/brave-install.sh"
+        local rc=$?
+        rm -rf "$tmp"
+        return "$rc"
+      fi
       deps_download "$DEPS_CHROME_DEB_URL" "$tmp/$DEPS_CHROME_DEB" &&
         as_root apt-get install -y "$tmp/$DEPS_CHROME_DEB"
       local rc=$?

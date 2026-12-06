@@ -1,5 +1,9 @@
 # Autopost settings.
 
+# Browser driven by the agent: chrome or brave. Change it with
+# AUTOPOST_BROWSER=<name> ./autopost.sh install (that also re-registers MCP).
+browser: chrome
+
 # Default language for text the agent writes.
 language: vi
 
