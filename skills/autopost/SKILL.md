@@ -59,17 +59,21 @@ Tell the user every Destination that will be skipped and why **before** Approval
 
 One Variant per Platform in the Post, written and checked with `autopost-write`: it keeps the user's own text, adapting it only to each Platform's shape, and writes from an idea when asked. Done when every Platform has its `variants/<platform>.md` and `variant-check` passes or its warnings were shown.
 
-## 4. Approval
+## 4. Check the media
+
+Skip for a text-only Post. For each Destination kind in the Post, run `scripts/media-check <media_limits> <file>...` with all the Post's media, where `<media_limits>` is the `media_limits:` in that kind's Playbook front matter (a vertical video for `youtube` uses `youtube-shorts`). Exit 1 means warnings: keep each one's `message` for the Approval table. Never edit, cut or convert the user's files; warnings only inform the decision. Done when every kind was checked.
+
+## 5. Approval
 
 Set `status: awaiting-approval` and show one table, then wait:
 
-| # | Destination | Kind | Identity | Variant |
-|---|---|---|---|---|
-| 1 | link | facebook-page | Tùng it | the full text |
+| # | Destination | Kind | Identity | Variant | Media |
+|---|---|---|---|---|---|
+| 1 | link | facebook-page | Tùng it | the full text | 2 images; ⚠ media-check warnings, in plain words |
 
-Before showing it, run `scripts/publish-plan <post-dir>` (see step 5) and list below the table the Destinations it marks `deferred` (daily limit reached: they wait for another day), the skipped ones, and whether this is a **dry-run**. The user may approve, edit a Variant in words, or drop a Destination (handled as in `autopost-write`, step 4). Any change returns the Post to `awaiting-approval` and you show the table again. On approval, set `approval` (`status: approved`, `at`, the user's `words`) and `status: approved`. Done when `post.yaml` records an approval or waiver of the Variants exactly as shown.
+Before showing it, run `scripts/publish-plan <post-dir>` (see step 6) and list below the table the Destinations it marks `deferred` (daily limit reached: they wait for another day), the skipped ones, and whether this is a **dry-run**. The user may approve, edit a Variant in words, or drop a Destination (handled as in `autopost-write`, step 4). Any change returns the Post to `awaiting-approval` and you show the table again. On approval, set `approval` (`status: approved`, `at`, the user's `words`) and `status: approved`. Done when `post.yaml` records an approval or waiver of the Variants exactly as shown.
 
-## 5. Publish
+## 6. Publish
 
 Set `status: publishing`. Run `scripts/publish-plan <post-dir>`: one JSON line per Destination with an `action`. It reads the Publication log of every Post, so a re-run publishes only what is not done yet and daily limits hold across Posts. Then go through the Destinations **one at a time**, in order:
 
@@ -82,7 +86,7 @@ Set `status: publishing`. Run `scripts/publish-plan <post-dir>`: one JSON line p
 
 To publish: follow the Playbook from top to bottom with the Variant of its Platform (in a dry-run, stop where the Playbook says), then append its Publication line. When the Playbook says to hand over (expired Session, captcha, checkpoint), pause and say exactly what the user must do; use `autopost-login` for an expired Session. Resume this Destination when they say it is done.
 
-**Pacing.** Before each Publication after the first on the same Destination kind, wait `scripts/pacing-pause <kind>` seconds (for example `sleep` in a shell); tell the user how long. Dry-runs need no pause.
+**Pacing.** Before each Publication after the first on the same Destination kind, wait `scripts/pacing-pause <kind>` seconds, and tell the user how long first. Wait with whatever your agent allows: a shell `sleep` (in the background if foreground sleeps are blocked), or the browser's wait tool in steps. Dry-runs need no pause.
 
 ```json
 {"at":"2026-12-06T14:35:10+07:00","destination":"https://www.facebook.com/tungit.io.vn","kind":"facebook-page","identity":"Tùng it","variant":"variants/facebook.md","status":"published","post_url":"https://www.facebook.com/…","error":null}
@@ -92,7 +96,7 @@ To publish: follow the Playbook from top to bottom with the Variant of its Platf
 
 Then set the Post's `status`: `done` when every Destination is `published` or `pending-moderation`, else `partial`. A dry-run publishes nothing, so it may run before Approval; it leaves the Post's `status` as it was.
 
-## 6. Report
+## 7. Report
 
 Show one table: Destination, status, post link (or reason). For `partial`, say that running the Post again publishes only the Destinations not yet done, and when `deferred` ones can go (tomorrow, under the daily limit).
 
