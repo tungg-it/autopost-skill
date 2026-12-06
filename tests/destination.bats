@@ -94,12 +94,13 @@ playbook() {
   [ "$status" -eq 2 ]
 }
 
-@test "the real facebook-page Playbook recognises page and profile.php links, not groups or watch" {
+@test "the real Facebook Playbooks leave page vs profile to the live page, and skip watch and the home page" {
   unset PLAYBOOKS_DIR
-  run "$DESTINATION" https://www.facebook.com/tungit.io.vn "https://m.facebook.com/profile.php?id=100012345" https://web.facebook.com/tungit.io.vn/
+  run "$DESTINATION" https://www.facebook.com/tungit.io.vn "https://m.facebook.com/profile.php?id=100012345" https://web.facebook.com/tungtt.dev/
   [ "$status" -eq 0 ]
-  [ "$(grep -c '"kind":"facebook-page"' <<<"$output")" -eq 3 ]
-  has 'playbooks/facebook-page.md","confirm":true'
-  run "$DESTINATION" https://www.facebook.com/groups/123 https://www.facebook.com/watch/?v=1 https://www.facebook.com/
-  [ "$(grep -c '"kind":"facebook-page"' <<<"$output")" -eq 0 ]
+  [ "$(grep -c '"kind":"facebook-page|facebook-profile"' <<<"$output")" -eq 3 ]
+  has 'playbooks/facebook-page.md|'
+  has 'playbooks/facebook-profile.md","confirm":true'
+  run "$DESTINATION" https://www.facebook.com/watch/?v=1 https://www.facebook.com/
+  [ "$(grep -c 'facebook-page' <<<"$output")" -eq 0 ]
 }
