@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# variant-check: check a Variant against the Brand Voice and its Platform's text limits.
+#
+# Usage: variant-check <platform> <variant-file>
+#   platform: facebook | tiktok | youtube
+#
+# Variant files: facebook and tiktok hold the text to publish. youtube starts
+# with front matter holding the title, then the description:
+#   ---
+#   title: Áo khoác mùa đông
+#   ---
+#   Description…
+#
+# Brand Voice: brand-voice.md in the Workspace ($WORKSPACE, else ~/autopost).
+# Bullets under "## Banned words" must not appear (case-insensitive); bullets
+# under "## Fixed hashtags" must appear. Bullets in parentheses are placeholders.
+#
+# Prints one JSON object: {"platform":"tiktok","ok":false,"warnings":[
+#   {"check":"banned_word","message":"…"}]}
+# check: banned_word, fixed_hashtag, length, title, angle_brackets, hashtags.
+# Exit: 0 no warnings, 1 warnings, 2 usage error.
+set -euo pipefail
+export LC_ALL="${VARIANT_CHECK_LOCALE:-en_US.UTF-8}"
+locale -a 2>/dev/null | grep -qix 'en_US.utf-\?8' || export LC_ALL=C.UTF-8
+
+[ $# -eq 2 ] && [ -f "$2" ] || { echo "usage: variant-check <facebook|tiktok|youtube> <variant-file>" >&2; exit 2; }
+platform="$1" file="$2"
+case "$platform" in facebook | tiktok | youtube) ;; *) echo "variant-check: unknown platform '$platform'" >&2; exit 2 ;; esac
+
+warnings=()
+warn() { # warn <check> <message>
+  local m
+  m="$(printf '%s' "$2" | sed 's/\\/\\\\/g; s/"/\\"/g')"
+  warnings+=("{\"check\":\"$1\",\"message\":\"$m\"}")
+}
+lower() { perl -CSD -pe '$_ = lc'; }
+chars() { printf '%s' "$1" | wc -m | tr -d ' '; }
+
+content="$(cat "$file")"
+title="" body="$content"
+if [ "$platform" = youtube ]; then
+  if [ "$(sed -n 1p "$file")" = --- ]; then
+    title="$(awk 'NR > 1 && /^---$/ { exit } NR > 1 && /^title:/ { sub(/^title:[[:space:]]*/, ""); print }' "$file")"
+    body="$(awk 'f { print } NR > 1 && /^---$/ { f = 1 }' "$file")"
+  fi
+  if [ -z "$title" ]; then
+    warn title "YouTube needs a title: start the Variant with front matter '---', 'title: …', '---'"
+  elif [ "$(chars "$title")" -gt 100 ]; then
+    warn title "title is $(chars "$title") characters; YouTube allows 100"
+  fi
+  case "$title$body" in *"<"* | *">"*) warn angle_brackets "YouTube does not accept < or > in the title or description" ;; esac
+  [ "$(chars "$body")" -le 5000 ] || warn length "description is $(chars "$body") characters; YouTube allows 5000"
+  [ "$(printf '%s' "$body" | grep -oE '#[^[:space:]#]+' | wc -l | tr -d ' ')" -le 60 ] ||
+    warn hashtags "more than 60 hashtags: YouTube then ignores all of them"
+else
+  max=63206
+  [ "$platform" = tiktok ] && max=2200
+  n="$(chars "$content")"
+  [ "$n" -le "$max" ] || warn length "text is $n characters; $platform allows $max"
+fi
+
+# section <heading>: the bullets of a Brand Voice section, placeholders dropped.
+voice="${WORKSPACE:-$HOME/autopost}/brand-voice.md"
+section() {
+  awk -v h="## $1" '
+    /^## / { on = (tolower($0) == tolower(h)); next }
+    on && /^[[:space:]]*[-*][[:space:]]+/ { sub(/^[[:space:]]*[-*][[:space:]]+/, ""); sub(/[[:space:]]+$/, ""); if ($0 !~ /^\(/ && $0 != "") print }
+  ' "$voice"
+}
+if [ -f "$voice" ]; then
+  all="$(printf '%s\n%s' "$title" "$content" | lower)"
+  while IFS= read -r w; do
+    [ -n "$w" ] || continue
+    lw="$(printf '%s' "$w" | lower)"
+    case "$all" in *"$lw"*) warn banned_word "contains the banned word \"$w\"" ;; esac
+  done <<<"$(section 'Banned words')"
+  while IFS= read -r h; do
+    [ -n "$h" ] || continue
+    lh="$(printf '%s' "$h" | lower)"
+    printf '%s\n' "$all" | grep -qE "(^|[^[:alnum:]_])$(printf '%s' "$lh" | sed 's/[][\.*^$+?(){}|/]/\\&/g')([^[:alnum:]_]|$)" ||
+      warn fixed_hashtag "missing fixed hashtag $h"
+  done <<<"$(section 'Fixed hashtags')"
+fi
+
+ok=true
+[ ${#warnings[@]} -eq 0 ] || ok=false
+printf '{"platform":"%s","ok":%s,"warnings":[%s]}\n' "$platform" "$ok" "$(IFS=,; echo "${warnings[*]:-}")"
+[ "$ok" = true ]
