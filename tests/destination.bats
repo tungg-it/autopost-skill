@@ -104,3 +104,12 @@ playbook() {
   run "$DESTINATION" https://www.facebook.com/watch/?v=1 https://www.facebook.com/
   [ "$(grep -c 'facebook-page' <<<"$output")" -eq 0 ]
 }
+
+@test "the real TikTok Playbook takes account links, including handles with dots" {
+  unset PLAYBOOKS_DIR
+  run "$DESTINATION" https://www.tiktok.com/@.tung_it "https://www.tiktok.com/@.tung_it?lang=en"
+  [ "$status" -eq 0 ]
+  [ "$(grep -c '"kind":"tiktok","playbook":"[^"]*playbooks/tiktok.md","confirm":false' <<<"$output")" -eq 2 ]
+  run "$DESTINATION" https://www.tiktok.com/@.tung_it/video/123 https://www.tiktok.com/foryou
+  [ "$(grep -c '"kind":null' <<<"$output")" -eq 2 ]
+}
