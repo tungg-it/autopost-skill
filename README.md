@@ -28,7 +28,7 @@ cd ~/.autopost-skill
 
 `install` is safe to re-run: it skips what is already in place and never overwrites a file in the Workspace.
 
-- **Agents**: Claude Code (detected by the `claude` command). The skills `autopost`, `autopost-write` and `autopost-login` are symlinked into `~/.claude/skills`, so `git pull` updates them.
+- **Agents**: Claude Code (detected by the `claude` command, skills in `~/.claude/skills`) and Codex (detected by the `codex` command, skills in `~/.codex/skills`, MCP via `codex mcp add`). Every detected agent is set up; with none, install says so and names the supported ones. The skills `autopost`, `autopost-write` and `autopost-login` are symlinks, so `git pull` updates them.
 - **Browser**: registers the MCP server `autopost-browser` (`npx -y @playwright/mcp@latest --browser chrome --user-data-dir <Workspace>/.browser-profile --allow-unrestricted-file-access`): real Google Chrome, headed, with its own Browser Profile.
 - **Workspace**: `~/autopost` by default; set `WORKSPACE=/path` to change it. Contains `brand-voice.md`, `destination-groups.yaml`, `config.yaml` (Pacing, language), `posts/` and `.browser-profile/`.
 
