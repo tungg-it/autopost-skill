@@ -28,6 +28,7 @@ cd ~/.autopost-skill
 
 `install` is safe to re-run: it skips what is already in place and never overwrites a file in the Workspace.
 
+- **Tools**: installs whatever is missing of Node.js >= 20, ffmpeg (ffprobe), Google Chrome and Playwright MCP (`npm install -g @playwright/mcp@latest`). macOS uses Homebrew (`brew install node ffmpeg`, `brew install --cask google-chrome`); Linux (Ubuntu/Debian, including WSL) uses `apt-get` with `sudo` (Node.js from NodeSource, Chrome from Google's `.deb`). Other systems are refused with an error. Tools already present are skipped.
 - **Agents**: Claude Code (detected by the `claude` command, skills in `~/.claude/skills`) and Codex (detected by the `codex` command, skills in `~/.codex/skills`, MCP via `codex mcp add`). Every detected agent is set up; with none, install says so and names the supported ones. The skills `autopost`, `autopost-write` and `autopost-login` are symlinks, so `git pull` updates them.
 - **Browser**: registers the MCP server `autopost-browser` (`npx -y @playwright/mcp@latest --browser chrome --user-data-dir <Workspace>/.browser-profile --allow-unrestricted-file-access`): real Google Chrome, headed, with its own Browser Profile.
 - **Workspace**: `~/autopost` by default; set `WORKSPACE=/path` to change it. Contains `brand-voice.md`, `destination-groups.yaml`, `config.yaml` (Pacing, language), `posts/` and `.browser-profile/`.
@@ -40,7 +41,7 @@ Requires [bats-core](https://github.com/bats-core/bats-core) (`brew install bats
 bats tests
 ```
 
-Each test runs `autopost.sh` (or `install.sh`) in a temporary HOME with stub CLIs (`tests/stubs/`, including a `git` that never clones for real) that log their calls; the real HOME and CLIs are never touched.
+Each test runs `autopost.sh` (or `install.sh`) in a temporary HOME with stub CLIs and package managers (`tests/stubs/`: `claude`, `codex`, `brew`, `apt-get`, `npm`, a `git` that never clones for real, …) that log their calls; the real HOME, CLIs and package managers are never touched. The OS is faked with `AUTOPOST_UNAME` (overrides `uname -s`) and macOS's `/Applications` with `AUTOPOST_MAC_APPS`. By default every test sees all tools present; `deps_absent`, `on_macos` and `on_linux` in `tests/test_helper.bash` change that.
 
 ## Adding an agent
 

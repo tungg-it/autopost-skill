@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Stub for Homebrew. Logs argv; `install` makes the formula's tools appear
+# on the stub PATH (the google-chrome cask lands in $AUTOPOST_MAC_APPS).
+# STUB_FAIL_INSTALL=1 makes `install` fail.
+echo "brew $*" >> "$STUB_LOG"
+[ "${1:-}" = "install" ] || exit 0
+[ -z "${STUB_FAIL_INSTALL:-}" ] || exit 1
+shift
+stubs="$(dirname "$(readlink "$0")")"
+bin="$(dirname "$0")"
+for pkg in "$@"; do
+  case "$pkg" in
+    node) rm -f "$STUB_STATE/node-version"; ln -sf "$stubs/node" "$bin/node"; ln -sf "$stubs/npm" "$bin/npm" ;;
+    ffmpeg) ln -sf "$stubs/ffprobe" "$bin/ffprobe" ;;
+    google-chrome) mkdir -p "$AUTOPOST_MAC_APPS/Google Chrome.app" ;;
+  esac
+done
+exit 0

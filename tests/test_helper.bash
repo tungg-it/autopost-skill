@@ -18,6 +18,40 @@ setup() {
   # System tools only; agent CLIs are added per test with use_stub.
   export PATH="$STUB_BIN:/usr/bin:/bin"
   unset WORKSPACE
+  # OS is faked through AUTOPOST_UNAME; macOS apps live under AUTOPOST_MAC_APPS.
+  export AUTOPOST_UNAME=Darwin
+  export AUTOPOST_MAC_APPS="$TEST_ROOT/Applications"
+  deps_present
+}
+
+# deps_present: Node, ffprobe, Google Chrome and Playwright MCP are installed
+# (the default for every test, so install never reaches a package manager).
+deps_present() {
+  use_stub node
+  use_stub npm
+  use_stub ffprobe
+  ln -s "$BATS_TEST_DIRNAME/stubs/ffprobe" "$STUB_BIN/google-chrome"
+  mkdir -p "$AUTOPOST_MAC_APPS/Google Chrome.app"
+  mkdir -p "$STUB_STATE/npm-global"
+  : > "$STUB_STATE/npm-global/@playwright_mcp"
+}
+
+# deps_absent: none of the dependencies is installed.
+deps_absent() {
+  rm -f "$STUB_BIN/node" "$STUB_BIN/npm" "$STUB_BIN/ffprobe" "$STUB_BIN/google-chrome"
+  rm -rf "$AUTOPOST_MAC_APPS" "$STUB_STATE/npm-global"
+}
+
+# on_macos / on_linux: fake the OS and put its package manager stubs on PATH.
+on_macos() {
+  export AUTOPOST_UNAME=Darwin
+  use_stub brew
+}
+on_linux() {
+  export AUTOPOST_UNAME=Linux
+  use_stub apt-get
+  use_stub sudo
+  use_stub curl
 }
 
 teardown() {

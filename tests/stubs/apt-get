@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Stub for apt-get. Logs argv; `install` makes the package's tools appear
+# on the stub PATH.
+echo "apt-get $*" >> "$STUB_LOG"
+[ "${1:-}" = "install" ] || exit 0
+shift
+stubs="$(dirname "$(readlink "$0")")"
+bin="$(dirname "$0")"
+for pkg in "$@"; do
+  case "$pkg" in
+    nodejs) rm -f "$STUB_STATE/node-version"; ln -sf "$stubs/node" "$bin/node"; ln -sf "$stubs/npm" "$bin/npm" ;;
+    ffmpeg) ln -sf "$stubs/ffprobe" "$bin/ffprobe" ;;
+    *google-chrome*.deb) ln -sf "$stubs/ffprobe" "$bin/google-chrome" ;;
+  esac
+done
+exit 0
