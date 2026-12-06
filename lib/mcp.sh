@@ -23,3 +23,12 @@ mcp_register() {
   agent_call "$id" mcp_add "$MCP_NAME" "${args[@]}"
   say "  added   MCP $MCP_NAME"
 }
+
+# mcp_unregister <agent-id>: remove the MCP server if registered.
+mcp_unregister() {
+  local id="$1"
+  if agent_call "$id" mcp_get "$MCP_NAME"; then
+    agent_call "$id" mcp_remove "$MCP_NAME"
+    say "  removed MCP $MCP_NAME"
+  fi
+}

@@ -63,9 +63,9 @@ load test_helper
   [ "$(cat "$HOME/autopost/config.yaml")" = "language: en" ]
   [ -d "$HOME/autopost/posts/2026-12-01-hello" ]
   [ -z "$(stub_calls claude | grep -v 'mcp get')" ]
-  [[ "$output" != *created* ]]
-  [[ "$output" != *linked* ]]
-  [[ "$output" != *added* ]]
+  output_lacks "created"
+  output_lacks "linked"
+  output_lacks "added"
 }
 
 @test "install does not replace a skill path it does not own" {

@@ -15,6 +15,8 @@ export AUTOPOST_ROOT
 . "$AUTOPOST_ROOT/lib/mcp.sh"
 # shellcheck source=lib/workspace.sh
 . "$AUTOPOST_ROOT/lib/workspace.sh"
+# shellcheck source=lib/doctor.sh
+. "$AUTOPOST_ROOT/lib/doctor.sh"
 
 usage() {
   cat <<EOF
@@ -40,10 +42,22 @@ cmd_install() {
   [ "$found" -eq 1 ] || warn "No supported agent found (looked for: $(agents_all_labels))."
 }
 
+cmd_uninstall() {
+  local id
+  for id in $(agents_detected); do
+    say "$(agent_call "$id" label):"
+    skills_unlink "$(agent_call "$id" skills_dir)"
+    mcp_unregister "$id"
+  done
+  say "Workspace $(workspace_dir) kept."
+}
+
 main() {
   local cmd="${1:-}"
   case "$cmd" in
     install) cmd_install ;;
+    uninstall) cmd_uninstall ;;
+    doctor) doctor_run || exit 1 ;;
     -h|--help|help|"") usage ;;
     *) usage >&2; exit 2 ;;
   esac

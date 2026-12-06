@@ -29,6 +29,18 @@ use_stub() {
   ln -s "$BATS_TEST_DIRNAME/stubs/$1" "$STUB_BIN/$1"
 }
 
+# output_has <text> / output_lacks <text>: substring checks on $output.
+# (Bare `[[ ]]` does not fail a bats test on bash 3.2 unless it is last.)
+output_has() {
+  case "$output" in *"$1"*) return 0 ;; esac
+  echo "expected output to contain: $1" >&2
+  echo "output was: $output" >&2
+  return 1
+}
+output_lacks() {
+  case "$output" in *"$1"*) echo "unexpected in output: $1" >&2; return 1 ;; esac
+}
+
 # stub_calls <name>: print logged invocations of stub <name>, one per line.
 stub_calls() {
   grep "^$1 " "$STUB_LOG" || true
