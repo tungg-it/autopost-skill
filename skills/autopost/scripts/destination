@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# destination: tell the Platform, Destination kind and Playbook of Destination URLs.
+#
+# Usage: destination <url>...
+#
+# Prints one JSON line per URL, in order:
+#   {"url":"https://www.facebook.com/groups/1","platform":"facebook",
+#    "kind":"facebook-group","playbook":"/…/playbooks/facebook-group.md"}
+# platform and kind are null for a link that is not a Destination; playbook is
+# null when no Playbook exists for the kind yet.
+#
+# A Facebook name link (facebook.com/<name>, profile.php?id=) can be a page or
+# a profile; the URL alone cannot tell. Its kind is "facebook-page-or-profile"
+# and its playbook is facebook-page.md, whose "Recognize" section tells the two
+# apart on the live page.
+#
+# Exit: 0 every URL has a Playbook, 1 at least one has none, 2 usage error.
+# Playbooks live in ../playbooks (override with PLAYBOOKS_DIR).
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PLAYBOOKS_DIR="${PLAYBOOKS_DIR:-$(cd "$SCRIPT_DIR/.." && pwd)/playbooks}"
+
+if [ $# -eq 0 ]; then
+  echo "usage: destination <url>..." >&2
+  exit 2
+fi
+
+# Facebook paths that are never a page, profile or group.
+FB_RESERVED=" watch reel reels marketplace gaming events pages friends messages notifications settings help login latest search stories photo photos video videos share hashtag ads business bookmarks saved memories "
+
+# classify <url>: print "platform kind playbook-name" (empty when unknown).
+classify() {
+  local url="$1" host path first
+  host="$(printf '%s' "$url" | sed -E 's#^[a-zA-Z]+://##; s#/.*$##; s#\?.*$##' | tr 'A-Z' 'a-z')"
+  path="$(printf '%s' "$url" | sed -E 's#^[a-zA-Z]+://[^/?]*##; s#\?.*$##; s#^/+##')"
+  first="${path%%/*}"
+  case "$host" in
+    facebook.com | www.facebook.com | m.facebook.com | web.facebook.com)
+      if [ "$first" = groups ] && [ -n "$(printf '%s' "$path" | cut -d/ -f2)" ]; then
+        echo "facebook facebook-group facebook-group"
+      elif [ "$first" = profile.php ]; then
+        echo "facebook facebook-page-or-profile facebook-page"
+      elif [ -n "$first" ] && [[ " $FB_RESERVED " != *" $first "* ]]; then
+        echo "facebook facebook-page-or-profile facebook-page"
+      fi
+      ;;
+    tiktok.com | www.tiktok.com | m.tiktok.com)
+      case "$first" in @?*) echo "tiktok tiktok tiktok" ;; esac
+      ;;
+    youtube.com | www.youtube.com | m.youtube.com | studio.youtube.com)
+      case "$first" in
+        @?* | channel | c | user) echo "youtube youtube youtube" ;;
+      esac
+      ;;
+  esac
+}
+
+json_str() { # json_str <s>: a JSON string literal
+  printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"
+}
+
+rc=0
+for url in "$@"; do
+  read -r platform kind book <<<"$(classify "$url")" || true
+  if [ -z "${platform:-}" ]; then
+    printf '{"url":%s,"platform":null,"kind":null,"playbook":null}\n' "$(json_str "$url")"
+    rc=1
+    continue
+  fi
+  if [ -f "$PLAYBOOKS_DIR/$book.md" ]; then
+    pb="$(json_str "$PLAYBOOKS_DIR/$book.md")"
+  else
+    pb=null
+    rc=1
+  fi
+  printf '{"url":%s,"platform":"%s","kind":"%s","playbook":%s}\n' \
+    "$(json_str "$url")" "$platform" "$kind" "$pb"
+done
+exit "$rc"
