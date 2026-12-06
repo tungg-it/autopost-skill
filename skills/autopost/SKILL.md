@@ -58,7 +58,7 @@ Tell the user every Destination that will be skipped and why **before** Approval
 
 ## 3. Write the Variants
 
-One Variant per Platform in the Post. When the user gave the text, use it unchanged. When they ask you to write or rewrite, follow `autopost-write`. Done when every Platform has its `variants/<platform>.md`.
+One Variant per Platform in the Post, written and checked with `autopost-write`: it keeps the user's own text, adapting it only to each Platform's shape, and writes from an idea when asked. Done when every Platform has its `variants/<platform>.md` and `variant-check` passes or its warnings were shown.
 
 ## 4. Approval
 
@@ -68,7 +68,7 @@ Set `status: awaiting-approval` and show one table, then wait:
 |---|---|---|---|---|
 | 1 | link | facebook-page | Tùng it | the full text |
 
-Before showing it, run `scripts/publish-plan <post-dir>` (see step 5) and list below the table the Destinations it marks `deferred` (daily limit reached: they wait for another day), the skipped ones, and whether this is a **dry-run**. The user may approve, edit a Variant in words, or drop a Destination. Any change returns the Post to `awaiting-approval` and you show the table again. On approval, set `approval` (`status: approved`, `at`, the user's `words`) and `status: approved`. Done when `post.yaml` records an approval or waiver of the Variants exactly as shown.
+Before showing it, run `scripts/publish-plan <post-dir>` (see step 5) and list below the table the Destinations it marks `deferred` (daily limit reached: they wait for another day), the skipped ones, and whether this is a **dry-run**. The user may approve, edit a Variant in words, or drop a Destination (handled as in `autopost-write`, step 4). Any change returns the Post to `awaiting-approval` and you show the table again. On approval, set `approval` (`status: approved`, `at`, the user's `words`) and `status: approved`. Done when `post.yaml` records an approval or waiver of the Variants exactly as shown.
 
 ## 5. Publish
 
